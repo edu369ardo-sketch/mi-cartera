@@ -60,7 +60,30 @@ svg{width:22px;height:22px;flex:none}
 .sec{display:flex;justify-content:space-between;align-items:baseline;margin:26px 22px 9px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
 .sec span{text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
 .card{background:var(--card);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--card-b);border-radius:22px;margin:0 16px 12px;overflow:hidden;box-shadow:var(--shadow)}
-.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);min-height:64px}
+#wizCount{justify-self:end;text-align:right;margin-left:10px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--acc);box-shadow:none;height:44px}
+.wiz-bar{height:4px;margin:0 16px 6px;border-radius:4px;background:var(--field);overflow:hidden}
+.wiz-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9db5,var(--acc));border-radius:4px;transition:width .25s}
+.wiz .paso{display:none}.wiz .paso.on{display:block;animation:pasoIn .22s ease}
+@keyframes pasoIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.paso-q{font-family:var(--serif);font-size:26px;font-weight:750;letter-spacing:-.02em;margin:14px 18px 4px;line-height:1.15}
+.paso-sub{color:var(--muted);font-size:15px;margin:0 18px 6px}
+.form:not(.wiz) .paso-q{font-size:15px;font-weight:700;letter-spacing:.02em;margin:18px 18px 2px}.form:not(.wiz) .paso-sub{display:none}
+.big-choice{display:grid;gap:10px;margin:12px 16px}
+.big-choice label{display:block;cursor:pointer}.big-choice input{position:absolute;opacity:0;pointer-events:none}
+.big-choice span{display:block;padding:16px 18px;border-radius:18px;background:var(--card);border:1.5px solid var(--card-b);box-shadow:var(--shadow)}
+.big-choice b{display:block;font-size:18px}.big-choice small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.big-choice input:checked + span{border-color:var(--acc);background:var(--acc-soft)}
+.big-choice input:checked + span b{color:var(--acc)}
+.big-input{font-size:26px!important;font-weight:700}
+.wiz-nav{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1.6fr;gap:10px;padding:14px 16px calc(14px + var(--sb, 0px));background:linear-gradient(transparent,var(--bg) 30%)}
+.final{margin:12px 16px;padding:14px;border-radius:16px;background:var(--acc-soft)}
+.final .rc-r b{text-align:right;max-width:62%}
+.final-plan{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14.5px;line-height:1.45}
+.pdf-prev{margin:10px 12px;display:grid;gap:10px}
+.pdf-prev{overflow-x:auto;-webkit-overflow-scrolling:touch}.pdf-prev.zoom canvas{width:210%!important;height:auto!important}.pdf-hint{text-align:center;font-size:12.5px;color:var(--muted);margin-top:-2px}
+.pdf-prev canvas{display:block;cursor:zoom-in;border-radius:6px;box-shadow:0 2px 14px rgba(60,20,35,.18);background:#fff}
+.share-bar{position:sticky;bottom:0;display:grid;gap:8px;padding:12px 16px 18px;background:linear-gradient(transparent,var(--bg) 25%)}.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);min-height:64px}
 .row.col{flex-direction:column;align-items:stretch;gap:8px}.row.col .bar{margin:0}
 .hist-acc{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .hist-mes{padding:12px 14px 6px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--acc);border-top:1px solid var(--line)}
@@ -634,13 +657,14 @@ function vHoy() {
       <div><small>Falta cobrar hoy</small><b>${fmTot(falta)}</b></div>
       <div><small>Cobrado hoy</small><b>${fmTot(cobrado)}</b></div></div>
     <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="hero-foot">${plural(atr.length, 'atrasado')} · ${deHoy.length} les toca hoy · ${plural(pagaron.length, 'recibo')} hoy</div></div>`;
+    <div class="hero-foot">${deHoy.length} les toca hoy · ${plural(atr.length, 'atrasado')} · ${plural(pagaron.length, 'recibo')} hoy</div></div>`;
   h += avisoRespaldo();
-  if (atr.length) h += `<div class="sec">Atrasados<span>${fmTotTxt(sumaMon(atr, x => x.k.porCobrarHoy, x => x.c.moneda))}</span></div><div class="card">${atr.map(x => cobroRow(x, 'atr')).join('')}</div>`;
   if (deHoy.length) h += `<div class="sec">Les toca pagar hoy<span>${fmTotTxt(sumaMon(deHoy, x => x.k.deHoy, x => x.c.moneda))}</span></div><div class="card">${deHoy.map(x => cobroRow(x, 'hoy')).join('')}</div>`;
+  if (atr.length) h += `<div class="sec">Atrasados<span>${fmTotTxt(sumaMon(atr, x => x.k.porCobrarHoy, x => x.c.moneda))}</span></div><div class="card">${atr.map(x => cobroRow(x, 'atr')).join('')}</div>`;
   if (!atr.length && !deHoy.length) h += `<div class="ok-banner"><span>${IC.check}</span>Todo al corriente. Hoy nadie tiene pagos pendientes.</div>`;
-  if (pagaron.length) h += `<div class="sec">Recibos de hoy<span>${fmTotTxt(cobrado)}</span></div><div class="card">${pagaron.map(reciboRow).join('')}</div>`;
   if (prox.length) h += `<div class="sec">Próximos 7 días</div><div class="card">${prox.map(x => cobroRow(x, 'prox')).join('')}</div>`;
+  if (pagaron.length) h += `<div class="sec">Recibos de hoy<span>${fmTotTxt(cobrado)}</span></div><div class="card">${pagaron.map(reciboRow).join('')}</div>`;
+  try { if (navigator.setAppBadge) { const nb = atr.length + deHoy.length; nb ? navigator.setAppBadge(nb) : navigator.clearAppBadge(); } } catch (e) {}
   h += `<div class="foot-note">Toca el círculo ◯ cuando te paguen: se genera el recibo y queda marcado.</div>`;
   return h;
 }
@@ -944,54 +968,124 @@ function guardarCliente() {
   guardar(); cerrarSheet(); render(); toast('Cambios guardados');
 }
 
-// ---- Nuevo pedido (cliente + artículo + plazos en un solo paso) ----
+// ---- Nuevo pedido: paso a paso, una pregunta por pantalla ----
+let WIZ = null;
 function formPedido(cr, clienteId) {
-  const hoy = hoyISO();
-  const v = cr || {clienteId, articulo: '', categoria: 'Perfume', moneda: 'MXN', precio: '', enganche: '', fechaVenta: hoy, frecuencia: 'semanal', montoPago: '', fechaInicio: addPeriodo(hoy, 'semanal', 1), pagadoPrevio: '', notas: ''};
+  const hoy = hoyISO(), nuevo = !cr;
+  const v = cr || {clienteId, articulo: '', categoria: '', moneda: '', precio: '', enganche: '', fechaVenta: hoy, frecuencia: '', montoPago: '', fechaInicio: addPeriodo(hoy, 'semanal', 1), pagadoPrevio: '', notas: ''};
   const k = cr ? calc(cr) : null;
   const clientes = [...DB.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  let cliHtml;
-  if (v.clienteId) {
-    const cl = getCliente(v.clienteId), otros = DB.creditos.filter(c => c.clienteId === v.clienteId && c.id !== v.id && !calc(c).liquidado).length;
-    cliHtml = `<div class="card"><div class="card-t">Cliente</div>${fld('Nombre', `<input value="${esc(cl.nombre)}" disabled>`)}<input type="hidden" name="clienteId" value="${v.clienteId}"></div>
-      ${!cr && otros ? `<div class="info">Este pedido tendrá <b>su propia cuenta</b>, separada de ${otros === 1 ? 'su otro pedido' : `sus otros ${otros} pedidos`}: plazos y recibos aparte.</div>` : ''}`;
-  } else {
-    cliHtml = `<div class="card"><div class="card-t">Cliente</div>
-      ${clientes.length ? `<div class="field"><div class="seg"><label><input type="radio" name="modoCliente" value="nuevo" checked><span>Cliente nuevo</span></label><label><input type="radio" name="modoCliente" value="existente"><span>Ya es cliente</span></label></div></div>` : ''}
+  const radio = (name, val, txt, on) => `<label><input type="radio" name="${name}" value="${val}" ${on ? 'checked' : ''}><span>${txt}</span></label>`;
+  const paso = (p, q, sub, body) => `<section class="paso" data-p="${p}"><div class="paso-q">${q}</div>${sub ? `<div class="paso-sub">${sub}</div>` : ''}${body}</section>`;
+  const P = [];
+  if (!v.clienteId) {
+    P.push(paso('cliente', '¿Quién es la clienta?', 'Nombre y WhatsApp.', `<div class="card">
+      ${clientes.length ? `<div class="field"><div class="seg">${radio('modoCliente', 'nuevo', 'Cliente nuevo', true)}${radio('modoCliente', 'existente', 'Ya es cliente')}</div></div>` : ''}
       <div id="cliNuevo">${fld('Nombre', '<input name="nombre" autocomplete="off" autocapitalize="words" placeholder="Ej. María López">')}
-        ${fld('Teléfono (WhatsApp)', '<input name="telefono" type="tel" inputmode="tel" placeholder="10 dígitos">')}</div>
-      <div id="cliExist" style="display:none">${fld('Elige al cliente', `<select name="clienteId"><option value="">Elige…</option>${clientes.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>`)}</div></div>`;
+        ${fld('Teléfono de WhatsApp', '<input name="telefono" type="tel" inputmode="tel" placeholder="10 dígitos">')}</div>
+      <div id="cliExist" style="display:none">${fld('Elige al cliente', `<select name="clienteId"><option value="">Elige…</option>${clientes.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>`)}</div></div>`));
   }
-  abrirSheet(`${sheetHead(cr ? 'Editar pedido' : 'Nuevo pedido', 'guardarPedido')}
-    ${cr ? '' : '<div class="sheet-title"><h2>Nuevo pedido</h2><p>Quién, qué se llevó y cómo va a pagar.</p></div>'}
-    <form id="frm" class="form" data-tipo="credito" data-id="${cr ? cr.id : ''}" onsubmit="return false">
-      ${cliHtml}
-      <div class="card"><div class="card-t">¿Qué pidió?</div>
-        ${fld('Artículo', `<input name="articulo" autocomplete="off" value="${esc(v.articulo)}" placeholder="Ej. Perfume floral 100 ml">`)}
-        <div class="field"><span>Tipo</span><div class="chips">${CATS.map(c => `<label class="chip"><input type="radio" name="categoria" value="${c}" ${v.categoria === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div></div>
-      <div class="card"><div class="card-t">Precio</div>
-        <div class="field"><span>Moneda del crédito</span><div class="seg"><label><input type="radio" name="moneda" value="MXN" ${v.moneda !== 'USD' ? 'checked' : ''}><span>Pesos</span></label><label><input type="radio" name="moneda" value="USD" ${v.moneda === 'USD' ? 'checked' : ''}><span>Dólares</span></label></div></div>
-        <div class="field2">${fld('Precio total <i class="monSym"></i>', `<input name="precio" type="number" inputmode="decimal" step="0.01" min="0" value="${v.precio}" placeholder="0">`)}
-          ${fld('Enganche', `<input name="enganche" type="number" inputmode="decimal" step="0.01" min="0" value="${v.enganche || ''}" placeholder="0">`)}</div>
-        ${fld('Fecha de venta', `<input name="fechaVenta" type="date" value="${v.fechaVenta}">`)}</div>
-      <div class="card"><div class="card-t">Plazos</div>
-        <div class="field"><span>¿Cada cuándo paga?</span><div class="seg">${['semanal', 'quincenal', 'mensual'].map(key => `<label><input type="radio" name="frecuencia" value="${key}" ${v.frecuencia === key ? 'checked' : ''}><span>${FREC[key].t}</span></label>`).join('')}</div></div>
-        ${fld('¿Qué día de cada mes?', `<input name="diaMes" type="number" inputmode="numeric" min="1" max="31" placeholder="Ej. 15">`, 'id="diaMesFld" style="display:none"')}
-        <div class="field2">${fld('Número de pagos', `<input name="numPagos" type="number" inputmode="numeric" min="1" step="1" value="${k ? k.n || '' : ''}" placeholder="Ej. 10">`)}
-          ${fld('De cuánto cada pago', `<input name="montoPago" type="number" inputmode="decimal" step="0.01" min="0" value="${v.montoPago}" placeholder="0">`)}</div>
-        ${fld('Fecha del primer pago', `<input name="fechaInicio" type="date" value="${v.fechaInicio}" ${cr ? 'data-touched="1"' : ''}>`)}</div>
-      <div class="summary" id="resumenCred"></div>
-      <details class="card" ${v.pagadoPrevio > 0 ? 'open' : ''}><summary>¿Ya traía pagos anotados en la libreta?</summary>
-        ${fld('Cuánto ya había pagado (sin contar enganche)', `<input name="pagadoPrevio" type="number" inputmode="decimal" step="0.01" min="0" value="${v.pagadoPrevio || ''}" placeholder="0">`)}</details>
-      <div class="card">${fld('Notas', `<textarea name="notas" rows="2" placeholder="Opcional: talla, color, etc.">${esc(v.notas)}</textarea>`)}</div>
-      <div class="stack" style="padding-top:14px"><button type="button" class="btn" data-act="guardarPedido">${IC.check}${cr ? 'Guardar cambios' : 'Guardar pedido'}</button></div>
-    </form>`);
+  let info = '';
+  if (v.clienteId && !cr) {
+    const cl = getCliente(v.clienteId), otros = DB.creditos.filter(c => c.clienteId === v.clienteId && !calc(c).liquidado).length;
+    info = `<input type="hidden" name="clienteId" value="${v.clienteId}"><div class="info">Pedido para <b>${esc(cl.nombre)}</b>.${otros ? ` Tendrá <b>su propia cuenta</b>, aparte de ${otros === 1 ? 'su otro pedido' : `sus otros ${otros} pedidos`}.` : ''}</div>`;
+  } else if (cr) info = `<input type="hidden" name="clienteId" value="${v.clienteId}">`;
+  P.push(paso('articulo', '¿Qué pidió?', 'El artículo y de qué tipo es.', `${info}<div class="card">
+    ${fld('Artículo', `<input name="articulo" autocomplete="off" value="${esc(v.articulo)}" placeholder="Ej. Perfume floral 100 ml">`)}
+    <div class="field"><span>Tipo</span><div class="chips">${CATS.map(c => `<label class="chip"><input type="radio" name="categoria" value="${c}" ${v.categoria === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div></div>`));
+  P.push(paso('moneda', '¿En pesos o en dólares?', 'La moneda en la que se va a llevar la cuenta.', `<div class="big-choice">
+    ${radio('moneda', 'MXN', '<b>$ Pesos</b><small>Pesos mexicanos</small>', v.moneda === 'MXN')}${radio('moneda', 'USD', '<b>US$ Dólares</b><small>Se queda en dólares</small>', v.moneda === 'USD')}</div>`));
+  P.push(paso('precio', '¿Cuánto cuesta?', 'El precio de venta.', `<div class="card">
+    ${fld('Precio de venta <i class="monSym"></i>', `<input name="precio" type="number" inputmode="decimal" step="0.01" min="0" value="${v.precio}" placeholder="0" class="big-input">`)}
+    ${fld('Fecha de venta', `<input name="fechaVenta" type="date" value="${v.fechaVenta}">`)}</div>`));
+  const hayEng = cr ? (v.enganche > 0 ? 'si' : 'no') : '';
+  P.push(paso('enganche', '¿Hubo enganche?', '', `<div class="big-choice">
+    ${radio('hayEng', 'si', '<b>Sí hubo</b><small>Dio algo al llevárselo</small>', hayEng === 'si')}${radio('hayEng', 'no', '<b>No hubo</b><small>Todo queda a crédito</small>', hayEng === 'no')}</div>
+    <div class="card" id="engFld" style="display:none">${fld('¿De cuánto fue el enganche? <i class="monSym"></i>', `<input name="enganche" type="number" inputmode="decimal" step="0.01" min="0" value="${v.enganche || ''}" placeholder="0" class="big-input">`)}</div>`));
+  P.push(paso('plazos', '¿Cómo va a pagar?', '', `<div class="card">
+    <div class="field"><span>¿Cada cuándo paga?</span><div class="seg">${['semanal', 'quincenal', 'mensual'].map(key => radio('frecuencia', key, FREC[key].t, v.frecuencia === key)).join('')}</div></div>
+    ${fld('¿Qué día de cada mes?', `<input name="diaMes" type="number" inputmode="numeric" min="1" max="31" placeholder="Ej. 15">`, 'id="diaMesFld" style="display:none"')}
+    <div class="field2">${fld('Número de pagos', `<input name="numPagos" type="number" inputmode="numeric" min="1" step="1" value="${k ? k.n || '' : ''}" placeholder="Ej. 10">`)}
+      ${fld('De cuánto cada pago', `<input name="montoPago" type="number" inputmode="decimal" step="0.01" min="0" value="${v.montoPago}" placeholder="0">`)}</div>
+    ${fld('Fecha del primer pago', `<input name="fechaInicio" type="date" value="${v.fechaInicio}" ${cr ? 'data-touched="1"' : ''}>`)}</div>
+    <div class="summary" id="resumenCred"></div>`));
+  P.push(paso('notas', nuevo ? 'Notas y listo' : 'Notas', nuevo ? 'Revisa que todo esté bien y guarda.' : '', `<div class="card">${fld('Notas', `<textarea name="notas" rows="3" placeholder="Opcional: talla, color, etc.">${esc(v.notas)}</textarea>`)}</div>
+    <details class="card" ${v.pagadoPrevio > 0 ? 'open' : ''}><summary>¿Ya traía pagos anotados en la libreta?</summary>
+      ${fld('Cuánto ya había pagado (sin contar enganche)', `<input name="pagadoPrevio" type="number" inputmode="decimal" step="0.01" min="0" value="${v.pagadoPrevio || ''}" placeholder="0">`)}</details>
+    ${nuevo ? '<div class="final" id="resumenFinal"></div>' : ''}`));
+  abrirSheet(nuevo
+    ? `<div class="sheet-head"><button class="linkbtn muted" data-act="cerrarSheet">Cancelar</button><b>Nuevo pedido</b><span class="muted small" id="wizCount"></span></div><div class="wiz-bar"><i id="wizBar"></i></div>
+      <form id="frm" class="form wiz" data-tipo="credito" data-id="" onsubmit="return false">${P.join('')}
+        <div class="wiz-nav"><button type="button" class="btn soft" data-act="wizAtras" id="wizAtras">Atrás</button><button type="button" class="btn" data-act="wizSig" id="wizSig">Siguiente</button></div></form>`
+    : `${sheetHead('Editar pedido', 'guardarPedido')}<form id="frm" class="form" data-tipo="credito" data-id="${cr.id}" onsubmit="return false">${P.join('')}
+        <div class="stack" style="padding-top:14px"><button type="button" class="btn" data-act="guardarPedido">${IC.check}Guardar cambios</button></div></form>`);
+  WIZ = nuevo ? {pasos: [...document.querySelectorAll('#frm .paso')].map(s => s.dataset.p), i: 0} : null;
   credCalc('');
+  if (WIZ) wizIr(0);
 }
-function credCalc(src) {
+function wizIr(i) {
+  if (!WIZ) return;
+  WIZ.i = Math.max(0, Math.min(WIZ.pasos.length - 1, i));
+  const p = WIZ.pasos[WIZ.i], ult = WIZ.i === WIZ.pasos.length - 1;
+  document.querySelectorAll('#frm .paso').forEach(s => s.classList.toggle('on', s.dataset.p === p));
+  $('#wizCount').textContent = `${WIZ.i + 1} de ${WIZ.pasos.length}`;
+  $('#wizBar').style.width = ((WIZ.i + 1) / WIZ.pasos.length * 100) + '%';
+  $('#wizAtras').style.visibility = WIZ.i ? '' : 'hidden';
+  $('#wizSig').innerHTML = ult ? `${IC.check}Guardar pedido` : 'Siguiente';
+  if (p === 'notas') resumenFinal();
+  const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
+  const inp = document.querySelector(`#frm .paso.on input:not([type=radio]):not([type=hidden]):not([type=date])`);
+  if (inp && !('ontouchstart' in window)) setTimeout(() => inp.focus(), 60);
+}
+function validarPaso(p) {
+  const f = $('#frm'), n = s => num(f[s] ? f[s].value : 0), precio = n('precio');
+  const eng = f.hayEng && f.hayEng.value === 'no' ? 0 : n('enganche'), fin = r2(precio - eng);
+  if (p === 'cliente') {
+    if (f.modoCliente && f.modoCliente.value === 'existente') return f.clienteId.value ? '' : 'Elige al cliente';
+    if (!f.nombre.value.trim()) return 'Escribe el nombre';
+    if (f.telefono.value.replace(/\D/g, '').length < 10) return 'Escribe su WhatsApp a 10 dígitos';
+  }
+  if (p === 'articulo') { if (!f.articulo.value.trim()) return 'Escribe qué pidió'; if (!f.categoria.value) return 'Elige el tipo de artículo'; }
+  if (p === 'moneda' && !f.moneda.value) return 'Elige pesos o dólares';
+  if (p === 'precio' && !(precio > 0)) return 'Escribe el precio de venta';
+  if (p === 'enganche') {
+    if (!f.hayEng.value) return 'Elige si hubo enganche o no';
+    if (f.hayEng.value === 'si' && !(eng > 0)) return 'Escribe de cuánto fue el enganche';
+    if (eng > precio) return 'El enganche no puede ser mayor al precio';
+  }
+  if (p === 'plazos' && fin > 0) {
+    if (!f.frecuencia.value) return 'Elige cada cuándo paga';
+    if (f.frecuencia.value === 'mensual' && !(parseInt(f.diaMes.value) >= 1 && parseInt(f.diaMes.value) <= 31)) return '¿Qué día de cada mes paga?';
+    if (!(n('montoPago') > 0)) return 'Pon el número de pagos o de cuánto será cada pago';
+    if (!f.fechaInicio.value) return 'Pon la fecha del primer pago';
+  }
+  if (p === 'notas' && n('pagadoPrevio') > fin) return 'Lo de la libreta no puede ser mayor a lo que quedó a crédito';
+  return '';
+}
+function wizSig() {
+  const err = validarPaso(WIZ.pasos[WIZ.i]); if (err) return toast(err);
+  if (WIZ.i === WIZ.pasos.length - 1) return guardarPedido();
+  wizIr(WIZ.i + 1);
+}
+function resumenFinal() {
+  const f = $('#frm'), el = $('#resumenFinal'); if (!el) return;
+  const mon = f.moneda.value || 'MXN', precio = num(f.precio.value), eng = f.hayEng.value === 'si' ? num(f.enganche.value) : 0;
+  let quien = '';
+  if (f.modoCliente && f.modoCliente.value === 'existente') quien = esc(f.clienteId.selectedOptions[0]?.textContent || '');
+  else if (f.nombre) quien = `${esc(f.nombre.value.trim())} · ${esc(f.telefono.value.trim())}`;
+  else { const cl = getCliente(f.clienteId.value); quien = esc(cl ? cl.nombre : ''); }
+  el.innerHTML = `<div class="kicker">Resumen del pedido</div>
+    <div class="rc-r"><span>Cliente</span><b>${quien}</b></div>
+    <div class="rc-r"><span>Artículo</span><b>${esc(f.articulo.value.trim())} · ${esc(f.categoria.value)}</b></div>
+    <div class="rc-r"><span>Precio</span><b>${fm(precio, mon)}</b></div>
+    <div class="rc-r"><span>Enganche</span><b>${eng > 0 ? fm(eng, mon) : 'Sin enganche'}</b></div>
+    <div class="rc-r"><span>A crédito</span><b>${fm(Math.max(0, precio - eng), mon)}</b></div>
+    <div class="final-plan">${$('#resumenCred').innerHTML}</div>`;
+}function credCalc(src) {
   const f = $('#frm'); if (!f || f.dataset.tipo !== 'credito') return;
   if (f.modoCliente) { const nuevo = f.modoCliente.value !== 'existente'; $('#cliNuevo').style.display = nuevo ? '' : 'none'; $('#cliExist').style.display = nuevo ? 'none' : ''; }
-  const mon = f.moneda.value, frec = f.frecuencia.value, hoy = hoyISO();
+  const mon = f.moneda.value || 'MXN', frec = f.frecuencia.value || 'semanal', hoy = hoyISO();
+  if (f.hayEng) { const si = f.hayEng.value === 'si'; $('#engFld').style.display = si ? '' : 'none'; if (f.hayEng.value === 'no') f.enganche.value = ''; }
   document.querySelectorAll('.monSym').forEach(e => e.textContent = mon === 'USD' ? '(dólares)' : '(pesos)');
   $('#diaMesFld').style.display = frec === 'mensual' ? '' : 'none';
   const precio = num(f.precio.value), eng = num(f.enganche.value), fin = Math.max(0, r2(precio - eng));
@@ -1003,7 +1097,7 @@ function credCalc(src) {
   if (src === 'diaMes') { const dd = parseInt(f.diaMes.value); if (dd >= 1 && dd <= 31) { f.fechaInicio.value = proximoDia(f.fechaVenta.value || hoy, dd); f.fechaInicio.dataset.touched = '1'; } }
   if (src === 'fechaInicio') f.fechaInicio.dataset.touched = '1';
   if ((src === 'fechaVenta' || src === 'frecuencia') && !f.fechaInicio.dataset.touched) f.fechaInicio.value = addPeriodo(f.fechaVenta.value || hoy, frec, 1);
-  if (frec === 'mensual' && src !== 'diaMes' && f.fechaInicio.value) f.diaMes.value = parseD(f.fechaInicio.value).getDate();
+  if (frec === 'mensual' && src !== 'diaMes' && f.fechaInicio.value && (f.diaMes.value || f.fechaInicio.dataset.touched)) f.diaMes.value = parseD(f.fechaInicio.value).getDate();
   const m = num(f.montoPago.value), prev = num(f.pagadoPrevio.value), fi = f.fechaInicio.value;
   let t;
   if (!precio) t = 'Escribe el precio y los plazos para ver el calendario de pagos.';
@@ -1018,8 +1112,10 @@ function credCalc(src) {
 }
 function guardarPedido() {
   const f = $('#frm');
+  const pasos = [...f.querySelectorAll('.paso')].map(s => s.dataset.p);
+  for (let i = 0; i < pasos.length; i++) { const err = validarPaso(pasos[i]); if (err) { if (WIZ) wizIr(i); return toast(err); } }
   const d = {articulo: f.articulo.value.trim(), categoria: f.categoria.value || 'Otro', moneda: f.moneda.value || 'MXN',
-    precio: num(f.precio.value), enganche: num(f.enganche.value), fechaVenta: f.fechaVenta.value || hoyISO(),
+    precio: num(f.precio.value), enganche: f.hayEng && f.hayEng.value === 'no' ? 0 : num(f.enganche.value), fechaVenta: f.fechaVenta.value || hoyISO(),
     frecuencia: f.frecuencia.value || 'semanal', montoPago: num(f.montoPago.value), fechaInicio: f.fechaInicio.value,
     pagadoPrevio: num(f.pagadoPrevio.value), notas: f.notas.value.trim()};
   let clienteId = f.clienteId && f.clienteId.type === 'hidden' ? f.clienteId.value : null, nuevoCl = null;
@@ -1117,7 +1213,9 @@ function guardarRecibo() {
     fecha: r.fecha, nota: r.nota, foto: !!fotoPendiente, creado: Date.now()};
   if (usaTc) DB.ajustes.tc = r.tc;
   if (fotoPendiente) { FOTOS[a.id] = fotoPendiente; Store.put('fotos', a.id, fotoPendiente).catch(() => toast('No se pudo guardar la foto')); }
-  DB.abonos.push(a); guardar(); render(); verRecibo(a.id, true);
+  DB.abonos.push(a); guardar(); render();
+  const desp = reciboInfo(a).despues, cl = getCliente(a.clienteId);
+  vistaPDF(pdfRecibo(a), nombreArchivo(`Recibo ${a.folio} ${cl.nombre}.pdf`), {titulo: 'Recibo ' + a.folio, aviso: desp <= 0 ? '¡Quedó liquidado! 🎉' : `Pago registrado · le quedan ${fm(desp, a.moneda)}`, waId: cl.telefono ? a.id : '', reciboId: a.id});
 }
 function pagosCubiertos(k, acum) { let s = 0, n = 0; for (const q of k.cuotas) { s = r2(s + q.monto); if (s <= acum + 0.005) n++; else break; } return n; }
 // Historial de la cuenta hasta este recibo (así cada recibo nuevo trae todo lo pagado antes)
@@ -1229,7 +1327,36 @@ async function compartirArchivo(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   return true;
 }
-const nombreArchivo = s => String(s).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
+// Vista previa: dibuja el mismo PDF en pantalla y deja compartirlo al momento
+let PDF_ACTUAL = null;
+function vistaPDF(blob, nombre, extra = {}) {
+  PDF_ACTUAL = {blob, nombre};
+  abrirSheet(`<div class="sheet-head"><span></span><b>${esc(extra.titulo || 'Vista previa')}</b><button class="linkbtn" data-act="cerrarSheet">Listo</button></div>
+    ${extra.aviso ? `<div class="done-badge"><span>${IC.check}</span>${extra.aviso}</div>` : ''}
+    <div class="pdf-prev" id="pdfPrev" data-act="zoomPDF"></div><div class="pdf-hint">Toca la hoja para ampliarla</div>
+    <div class="share-bar">
+      <button class="btn" data-act="compartirPDF">${IC.pdf}Compartir PDF</button>
+      ${extra.waId ? `<button class="btn soft" data-act="confirmWA" data-id="${extra.waId}">${IC.wa}Avisarle por WhatsApp</button>` : ''}
+      ${extra.reciboId ? `<button class="btn ghost" data-act="verRecibo" data-id="${extra.reciboId}">Ver detalle del recibo</button>` : ''}</div>`);
+  requestAnimationFrame(() => dibujarPDF($('#pdfPrev'), blob.paginas || []));
+}
+function dibujarPDF(cont, paginas) {
+  if (!cont) return;
+  const W = 595.28, H = 841.89, cw = Math.max(260, cont.clientWidth || 340), dpr = Math.min(3, window.devicePixelRatio || 1), s = cw / W;
+  paginas.forEach(cmds => {
+    const cv = document.createElement('canvas'); cv.width = Math.round(cw * dpr); cv.height = Math.round(H * s * dpr);
+    cv.style.width = cw + 'px'; cv.style.height = Math.round(H * s) + 'px';
+    const g = cv.getContext('2d'); g.scale(s * dpr, s * dpr); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    cmds.forEach(c => {
+      if (c.t === 'text') { g.fillStyle = c.color; g.font = `${c.bold ? '700 ' : ''}${c.size}px Helvetica, Arial, sans-serif`; g.textBaseline = 'alphabetic'; g.fillText(c.s, c.x, c.y); }
+      else if (c.t === 'rect') { g.fillStyle = c.fill; g.fillRect(c.x, c.y, c.w, c.h); }
+      else if (c.t === 'rrect') { g.fillStyle = c.fill; g.beginPath(); if (g.roundRect) g.roundRect(c.x, c.y, c.w, c.h, c.r); else g.rect(c.x, c.y, c.w, c.h); g.fill(); }
+      else if (c.t === 'line') { g.strokeStyle = c.color; g.lineWidth = c.w; g.beginPath(); g.moveTo(c.x1, c.y1); g.lineTo(c.x2, c.y2); g.stroke(); }
+    });
+    cont.appendChild(cv);
+  });
+}
+const nombreArchivo = s =>String(s).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
 
 // ---------- generador de PDF (sin librerías, funciona sin internet) ----------
 const HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
@@ -1245,7 +1372,7 @@ function pdfAncho(s, size, bold) {
 const FUENTES = {F1: 'Helvetica', F2: 'Helvetica-Bold', F3: 'Times-Bold', F4: 'Times-Italic'};
 class PDF {
   constructor() { this.W = 595.28; this.H = 841.89; this.pages = []; this.nueva(); }
-  nueva() { this.cur = []; this.pages.push(this.cur); this.y = 50; }
+  nueva() { this.cur = []; this.cur.d = []; this.pages.push(this.cur); this.y = 50; }
   asegura(h) { if (this.y + h > 790) this.nueva(); }
   rgb(c) { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => (v / 255).toFixed(3)).join(' '); }
   text(x, y, s, o = {}) {
@@ -1255,15 +1382,17 @@ class PDF {
     const w = pdfAncho(s, size, bold) * (f === 'F3' || f === 'F4' ? 0.92 : 1);
     if (o.align === 'right') x -= w; else if (o.align === 'center') x -= w / 2;
     const e = s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+    this.cur.d.push({t: 'text', x, y, s, size, bold, color: o.color || INK});
     this.cur.push(`BT ${this.rgb(o.color || INK)} rg /${f} ${size} Tf ${x.toFixed(2)} ${(this.H - y).toFixed(2)} Td (${e}) Tj ET`);
   }
   recorta(s, max, size, bold) { if (pdfAncho(s, size, bold) <= max) return s; while (s.length > 1 && pdfAncho(s + '...', size, bold) > max) s = s.slice(0, -1); return s + '...'; }
-  rect(x, y, w, h, fill) { this.cur.push(`${this.rgb(fill)} rg ${x.toFixed(2)} ${(this.H - y - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); }
+  rect(x, y, w, h, fill) { this.cur.d.push({t: 'rect', x, y, w, h, fill}); this.cur.push(`${this.rgb(fill)} rg ${x.toFixed(2)} ${(this.H - y - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); }
   rrect(x, y, w, h, r, fill) {
+    this.cur.d.push({t: 'rrect', x, y, w, h, r, fill});
     const k = 0.5523 * r, X = x, Y = this.H - y - h, f = v => v.toFixed(2);
     this.cur.push(`${this.rgb(fill)} rg ${f(X + r)} ${f(Y)} m ${f(X + w - r)} ${f(Y)} l ${f(X + w - r + k)} ${f(Y)} ${f(X + w)} ${f(Y + r - k)} ${f(X + w)} ${f(Y + r)} c ${f(X + w)} ${f(Y + h - r)} l ${f(X + w)} ${f(Y + h - r + k)} ${f(X + w - r + k)} ${f(Y + h)} ${f(X + w - r)} ${f(Y + h)} c ${f(X + r)} ${f(Y + h)} l ${f(X + r - k)} ${f(Y + h)} ${f(X)} ${f(Y + h - r + k)} ${f(X)} ${f(Y + h - r)} c ${f(X)} ${f(Y + r)} l ${f(X)} ${f(Y + r - k)} ${f(X + r - k)} ${f(Y)} ${f(X + r)} ${f(Y)} c f`);
   }
-  linea(x1, y1, x2, y2, color = LINE, w = 0.6) { this.cur.push(`${this.rgb(color)} RG ${w} w ${x1.toFixed(2)} ${(this.H - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.H - y2).toFixed(2)} l S`); }
+  linea(x1, y1, x2, y2, color = LINE, w = 0.6) { this.cur.d.push({t: 'line', x1, y1, x2, y2, color, w}); this.cur.push(`${this.rgb(color)} RG ${w} w ${x1.toFixed(2)} ${(this.H - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.H - y2).toFixed(2)} l S`); }
   blob(pie) {
     const total = this.pages.length;
     this.pages.forEach((p, i) => { this.cur = p; this.linea(40, 806, 555, 806, LINE, 0.5); this.text(40, 822, pie, {size: 8, color: MUT}); this.text(555, 822, `Página ${i + 1} de ${total}`, {size: 8, color: MUT, align: 'right'}); });
@@ -1287,7 +1416,7 @@ class PDF {
     out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
     out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info ${infoN} 0 R >>\nstartxref\n${xref}\n%%EOF`;
     const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
-    return new Blob([bytes], {type: 'application/pdf'});
+    const b = new Blob([bytes], {type: 'application/pdf'}); b.paginas = this.pages.map(p => p.d); return b;
   }
 }
 const ROSE = '#d64f74', INK = '#2a1f24', MUT = '#8f7f86', SOFT = '#fcf0f3', LINE = '#efe2e7', OK = '#2f9a6a', BAD = '#d9463b', WARN = '#c27a12';
@@ -1549,7 +1678,7 @@ const ACT = {
   calHoy: () => { calMes = hoyISO().slice(0, 7); calDia = hoyISO(); render(); },
   nuevoPedido: d => formPedido(null, d.cliente),
   editarPedido: d => formPedido(getCredito(d.id)),
-  guardarPedido,
+  guardarPedido, wizSig, wizAtras: () => wizIr(WIZ.i - 1),
   editarCliente: d => formCliente(getCliente(d.id)),
   guardarCliente,
   verCliente: d => { cerrarSheet(); ir('cliente', {id: d.id}); },
@@ -1563,7 +1692,7 @@ const ACT = {
   },
   verCredito: d => { cerrarSheet(); ir('credito', {id: d.id}); },
   verHistorial: d => { cerrarSheet(); ir('historial', {id: d.id}); },
-  pdfHistorial: d => { const cl = getCliente(d.id); compartirArchivo(pdfHistorial(cl), nombreArchivo(`Historial de pagos ${cl.nombre}.pdf`)); },
+  pdfHistorial: d => { const cl = getCliente(d.id); vistaPDF(pdfHistorial(cl), nombreArchivo(`Historial de pagos ${cl.nombre}.pdf`)); },
   borrarCredito: d => {
     const c = getCredito(d.id); if (!confirm(`¿Eliminar el pedido "${c.articulo}" y todos sus recibos?`)) return;
     DB.abonos.filter(a => a.creditoId === d.id && a.foto).forEach(a => { delete FOTOS[a.id]; Store.del('fotos', a.id); });
@@ -1588,11 +1717,13 @@ const ACT = {
     abrirWA(cl.telefono, `Hola ${primerNombre(cl.nombre)}, recibí tu pago de ${fm(a.monto, a.moneda)} del ${fFecha(a.fecha)} por ${info.c.articulo} (${info.label}, recibo ${a.folio}). ` +
       (info.despues > 0 ? `Tu saldo pendiente es de ${fm(info.despues, a.moneda)}.` : '¡Con esto quedó liquidado! 🎉') + ` ¡Gracias! — ${DB.ajustes.negocio}`);
   },
-  reciboPDF: d => { const a = getAbono(d.id); compartirArchivo(pdfRecibo(a), nombreArchivo(`Recibo ${a.folio} ${getCliente(a.clienteId).nombre}.pdf`)); },
-  pdfCliente: d => { const cl = getCliente(d.id); compartirArchivo(pdfEstado(cl, DB.creditos.filter(c => c.clienteId === cl.id)), nombreArchivo(`Estado de cuenta ${cl.nombre}.pdf`)); },
-  pdfCredito: d => { const c = getCredito(d.id), cl = getCliente(c.clienteId); compartirArchivo(pdfEstado(cl, [c]), nombreArchivo(`Estado de cuenta ${cl.nombre} ${c.articulo}.pdf`)); },
-  pdfCartera: () => compartirArchivo(pdfCartera(), `Reporte de cartera ${hoyISO()}.pdf`),
-  pdfMes: () => compartirArchivo(pdfMes(), `Cobros ${hoyISO().slice(0, 7)}.pdf`),
+  reciboPDF: d => { const a = getAbono(d.id); vistaPDF(pdfRecibo(a), nombreArchivo(`Recibo ${a.folio} ${getCliente(a.clienteId).nombre}.pdf`)); },
+  pdfCliente: d => { const cl = getCliente(d.id); vistaPDF(pdfEstado(cl, DB.creditos.filter(c => c.clienteId === cl.id)), nombreArchivo(`Estado de cuenta ${cl.nombre}.pdf`)); },
+  pdfCredito: d => { const c = getCredito(d.id), cl = getCliente(c.clienteId); vistaPDF(pdfEstado(cl, [c]), nombreArchivo(`Estado de cuenta ${cl.nombre} ${c.articulo}.pdf`)); },
+  pdfCartera: () => vistaPDF(pdfCartera(), `Reporte de cartera ${hoyISO()}.pdf`),
+  pdfMes: () => vistaPDF(pdfMes(), `Cobros ${hoyISO().slice(0, 7)}.pdf`),
+  zoomPDF: (d, el) => el.classList.toggle('zoom'),
+  compartirPDF: () => PDF_ACTUAL && compartirArchivo(PDF_ACTUAL.blob, PDF_ACTUAL.nombre),
   exportar,
   importar: () => { const i = $('#importInp'); i.value = ''; i.click(); },
   ajustes: formAjustes, guardarAjustes, borrarTodo, demo
@@ -1610,6 +1741,7 @@ const onCampo = e => {
   else if (t.form && t.form.dataset.tipo === 'recibo') reciboCalc();
 };
 document.addEventListener('input', onCampo);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && WIZ && e.target.form && e.target.form.classList.contains('wiz') && e.target.tagName === 'INPUT') { e.preventDefault(); wizSig(); } });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'fotoInp' && t.files[0]) {

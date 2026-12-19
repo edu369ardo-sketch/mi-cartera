@@ -51,13 +51,15 @@ Como todo vive en el teléfono, si se pierde o se cambia el teléfono, el respal
 
 ## 4. Cómo se usa
 
-- **Botón rosa ＋ (abajo al centro), Nuevo pedido:** en una sola pantalla se pone el cliente (nuevo o uno que
-  ya existe), qué pidió, el precio en pesos o en dólares, el enganche y los plazos (semanal, cada 15 días o el
-  día X de cada mes). El calendario de pagos se arma solo.
-  Si el cliente venía de la libreta, abre *"¿Ya traía pagos anotados en la libreta?"*.
+- **Botón rosa ＋ (abajo al centro), Nuevo pedido:** va paso a paso, una pregunta por pantalla: cliente (nombre y
+  WhatsApp) → qué pidió y tipo → pesos o dólares → precio de venta → ¿hubo enganche? → plazos (semanal, cada 15
+  días o el día X de cada mes) → notas y resumen. No deja avanzar si falta algo.
+- **Inicio:** primero a quién le toca pagar hoy, luego los atrasados, luego los próximos 7 días y al final los
+  recibos del día. El ícono de la app muestra un numerito con cuántos cobros hay pendientes hoy.
+- **Vista previa de PDFs:** al generar un recibo (o cualquier reporte) se abre el PDF en pantalla con el botón
+  *Compartir PDF*, que abre el menú del iPhone para mandarlo por WhatsApp, correo, etc.
 - **Varios pedidos por cliente:** si alguien que va a la mitad de un pago pide otra cosa, se usa *"Agregar otro
   pedido"*. Cada pedido tiene su propia cuenta (C-001, C-002…), sus plazos y sus recibos.
-- **Inicio:** quién está atrasado, a quién le toca hoy, los recibos del día y los próximos 7 días.
 - **Calendario:** cada día tiene puntos que indican si hay pagos vencidos (rojo), por cobrar (rosa) o pagados
   (verde). Al tocar un día se ve quién paga y el botón **"Ya me pagó"**.
 - **Recibos:** un pago **solo se marca como pagado si se genera un recibo** con folio (R-0001…). En el recibo se
