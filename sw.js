@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra sin internet.
 // Los DATOS no pasan por aquí: viven en IndexedDB del teléfono.
-const CACHE = 'mi-cartera-v4';
+const CACHE = 'mi-cartera-v5';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

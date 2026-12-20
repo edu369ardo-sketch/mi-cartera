@@ -1,15 +1,15 @@
 {
-  "name": "Mi Cartera · Ventas y cobranza",
-  "short_name": "Mi Cartera",
+  "name": "Isabella Boutique · Cobranza",
+  "short_name": "Isabella Boutique",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f6f1f3",
-  "theme_color": "#f6f1f3",
+  "background_color": "#f9e2dc",
+  "theme_color": "#fbf6f7",
   "lang": "es-MX",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
   ]
 }
