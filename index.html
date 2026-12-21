@@ -111,7 +111,7 @@ svg{width:22px;height:22px;flex:none}
 .avatar{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;background:linear-gradient(135deg,var(--acc-soft),var(--field));color:var(--acc);font-family:var(--serif)}
 .avatar.lg{width:78px;height:78px;font-size:30px;margin:0 auto 10px}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
-.b-atrasado{background:var(--bad-soft);color:var(--bad)}.b-hoy{background:var(--warn-soft);color:var(--warn)}.b-corriente{background:var(--ok-soft);color:var(--ok)}.b-liquidado,.b-nuevo{background:var(--field);color:var(--muted)}
+.b-atrasado{background:var(--bad-soft);color:var(--bad)}.b-hoy{background:var(--warn-soft);color:var(--warn)}.b-corriente{background:var(--ok-soft);color:var(--ok)}.b-liquidado,.b-nuevo,.b-libre{background:var(--field);color:var(--muted)}
 .mini{border:0;border-radius:99px;padding:7px 12px;font-size:13.5px;font-weight:700;background:var(--acc);color:var(--acc-ink);white-space:nowrap}
 .mini.ghost{background:var(--ok-soft);color:var(--ok)}
 
@@ -405,8 +405,12 @@ const FREC = {
   semanal:   {t:'Semanal',      pl:'semanales'},
   quincenal: {t:'Cada 15 días', pl:'quincenales'},
   mensual:   {t:'Mensual',      pl:'mensuales'},
-  catorcenal:{t:'Cada 14 días', pl:'catorcenales'}
+  catorcenal:{t:'Cada 14 días', pl:'catorcenales'},
+  libre:     {t:'Libre',        pl:'libres'}
 };
+// pagos o ventas que en el cuaderno no traían fecha
+const fAb = a => a.sinFecha ? 'Sin fecha' : fFecha(a.fecha);
+const fVta = c => c.ventaSinFecha ? 'Sin fecha' : fFecha(c.fechaVenta);
 function cadaTexto(frec, f) {
   if (!f) return FREC[frec].t.toLowerCase();
   if (frec === 'semanal') return `cada ${DIAS[parseD(f).getDay()]}`;
@@ -524,14 +528,15 @@ mqDark.addEventListener && mqDark.addEventListener('change', () => { aplicarTema
 const getCliente = id => DB.clientes.find(x => x.id === id);
 const getCredito = id => DB.creditos.find(x => x.id === id);
 const getAbono = id => DB.abonos.find(x => x.id === id);
-const ordenAbonos = (a, b) => a.fecha.localeCompare(b.fecha) || (a.creado || 0) - (b.creado || 0);
+// los pagos del cuaderno conservan su orden original y van antes que los nuevos
+const ordenAbonos = (a, b) => a.orden && b.orden ? a.orden - b.orden : a.orden ? -1 : b.orden ? 1 : a.fecha.localeCompare(b.fecha) || (a.creado || 0) - (b.creado || 0);
 const cuentaNo = c => 'C-' + String(c.cuenta || 0).padStart(3, '0');
 
 function calc(c) {
   const hoy = hoyISO(), mon = c.moneda || 'MXN';
-  const fin = Math.max(0, r2(c.precio - (c.enganche || 0)));
+  const libre = c.frecuencia === 'libre', fin = Math.max(0, r2(c.precio - (c.enganche || 0) + (+c.ajuste || 0)));
   const cuotaM = c.montoPago > 0 ? r2(c.montoPago) : fin;
-  const n = fin > 0 && cuotaM > 0 ? Math.min(520, Math.ceil(fin / cuotaM - 1e-6)) : 0;
+  const n = !libre && fin > 0 && cuotaM > 0 ? Math.min(520, Math.ceil(fin / cuotaM - 1e-6)) : 0;
   const abonos = DB.abonos.filter(a => a.creditoId === c.id).sort(ordenAbonos);
   const abonado = r2(abonos.reduce((s, a) => s + (+a.monto || 0), 0));
   const pagado = r2((+c.pagadoPrevio || 0) + abonado);
@@ -560,16 +565,16 @@ function calc(c) {
   const proxima = cuotas.find(q => q.estado !== 'pagada') || null;
   const diasAtraso = venc.length ? diasEntre(venc[0].fecha, hoy) : 0;
   const liquidado = saldo <= 0.005;
-  const estado = liquidado ? 'liquidado' : atrasado > 0 ? 'atrasado' : deHoy > 0 ? 'hoy' : 'corriente';
-  return {mon, fin, cuotaM, n, cuotas, abonos, abonado, pagado, saldo, atrasado, deHoy, porCobrarHoy: r2(atrasado + deHoy),
+  const estado = liquidado ? 'liquidado' : atrasado > 0 ? 'atrasado' : deHoy > 0 ? 'hoy' : libre ? 'libre' : 'corriente';
+  return {libre, ultimo: abonos[abonos.length - 1] || null, mon, fin, cuotaM, n, cuotas, abonos, abonado, pagado, saldo, atrasado, deHoy, porCobrarHoy: r2(atrasado + deHoy),
     proxima, diasAtraso, liquidado, estado, vencidas: venc.length, pagadas: cuotas.filter(q => q.estado === 'pagada').length};
 }
 const todos = () => DB.creditos.map(c => ({c, k: calc(c), cl: getCliente(c.clienteId)})).filter(x => x.cl);
 const activos = () => todos().filter(x => !x.k.liquidado);
 // suma por moneda: {mxn, usd}
 const sumaMon = (arr, val, mon) => arr.reduce((o, x) => { const k = mon(x) === 'USD' ? 'usd' : 'mxn'; o[k] = r2(o[k] + (+val(x) || 0)); return o; }, {mxn: 0, usd: 0});
-const fmTot = t => moneyC(t.mxn) + (t.usd > 0 ? `<sub>+ US${moneyC(t.usd)}</sub>` : '');
-const fmTotTxt = t => money(t.mxn) + (t.usd > 0 ? ` + US${money(t.usd)}` : '');
+const fmTot = t => !t.mxn && t.usd > 0 ? 'US' + moneyC(t.usd) : moneyC(t.mxn) + (t.usd > 0 ? `<sub>+ US${moneyC(t.usd)}</sub>` : '');
+const fmTotTxt = t => !t.mxn && t.usd > 0 ? 'US' + money(t.usd) : money(t.mxn) + (t.usd > 0 ? ` + US${money(t.usd)}` : '');
 
 function resumenCliente(cl) {
   const items = DB.creditos.filter(c => c.clienteId === cl.id).map(c => ({c, k: calc(c), cl}));
@@ -579,32 +584,34 @@ function resumenCliente(cl) {
   let estado = 'nuevo';
   if (items.some(x => x.k.estado === 'atrasado')) estado = 'atrasado';
   else if (items.some(x => x.k.estado === 'hoy')) estado = 'hoy';
-  else if (items.some(x => !x.k.liquidado)) estado = 'corriente';
+  else if (items.some(x => x.k.estado === 'corriente')) estado = 'corriente';
+  else if (items.some(x => !x.k.liquidado)) estado = 'libre';
   else if (items.length) estado = 'liquidado';
   return {items, saldo, atrasado, estado, dias, conSaldo: items.some(x => !x.k.liquidado), conAtraso: items.some(x => x.k.atrasado > 0)};
 }
 function badge(estado, dias) {
-  const t = {atrasado: dias ? `Atrasado ${dias}d` : 'Atrasado', hoy: 'Paga hoy', corriente: 'Al corriente', liquidado: 'Liquidado', nuevo: 'Sin pedidos'}[estado];
+  const t = {atrasado: dias ? `Atrasado ${dias}d` : 'Atrasado', hoy: 'Paga hoy', corriente: 'Al corriente', libre: 'Con saldo', liquidado: 'Liquidado', nuevo: 'Sin pedidos'}[estado];
   return `<span class="badge b-${estado}">${t}</span>`;
 }
 function planTexto(c, k) {
+  if (k.libre) return 'Abonos libres, sin fecha fija';
   if (!k.n) return 'De contado';
   if (k.n === 1) return `1 pago de ${fmC(k.cuotaM, c.moneda)}`;
   return `${k.n} pagos de ${fmC(k.cuotaM, c.moneda)}, ${cadaTexto(c.frecuencia, c.fechaInicio)}`;
 }
-const progresoTexto = k => k.liquidado ? `Liquidado · ${k.n} de ${k.n} pagos` : `Van ${k.pagadas} de ${k.n} pagos`;
+const progresoTexto = k => k.libre ? (k.liquidado ? 'Liquidado · ' : 'Lleva ') + plural(k.abonos.length, 'pago') : k.liquidado ? `Liquidado · ${k.n} de ${k.n} pagos` : `Van ${k.pagadas} de ${k.n} pagos`;
 function saldoTras(a) {
   const c = getCredito(a.creditoId); if (!c) return {antes: 0, despues: 0};
   const k = calc(c); let acum = +c.pagadoPrevio || 0;
   for (const x of k.abonos) { acum = r2(acum + (+x.monto)); if (x.id === a.id) break; }
-  const despues = Math.max(0, r2(k.fin - acum));
+  const despues = a.saldoDoc !== undefined ? Math.max(0, a.saldoDoc) : Math.max(0, r2(k.fin - acum));
   return {antes: r2(despues + (+a.monto)), despues};
 }
 function reciboInfo(a) {
   const c = getCredito(a.creditoId), k = calc(c);
   const nums = k.cuotas.filter(q => q.pagos.includes(a)).map(q => q.num);
   const completos = k.cuotas.filter(q => q.pagadaCon === a).length;
-  let label = 'Abono';
+  let label = k.libre ? `Abono ${k.abonos.indexOf(a) + 1}` : 'Abono';
   if (nums.length === 1) label = completos ? `Pago ${nums[0]} de ${k.n}` : `Abono al pago ${nums[0]} de ${k.n}`;
   else if (nums.length > 1) label = `Pagos ${nums[0]} al ${nums[nums.length - 1]} de ${k.n}`;
   return {label, k, c, ...saldoTras(a)};
@@ -664,11 +671,11 @@ function vHoy() {
   h += avisoRespaldo();
   if (deHoy.length) h += `<div class="sec">Les toca pagar hoy<span>${fmTotTxt(sumaMon(deHoy, x => x.k.deHoy, x => x.c.moneda))}</span></div><div class="card">${deHoy.map(x => cobroRow(x, 'hoy')).join('')}</div>`;
   if (atr.length) h += `<div class="sec">Atrasados<span>${fmTotTxt(sumaMon(atr, x => x.k.porCobrarHoy, x => x.c.moneda))}</span></div><div class="card">${atr.map(x => cobroRow(x, 'atr')).join('')}</div>`;
-  if (!atr.length && !deHoy.length) h += `<div class="ok-banner"><span>${IC.check}</span>Todo al corriente. Hoy nadie tiene pagos pendientes.</div>`;
+  if (!atr.length && !deHoy.length) h += `<div class="ok-banner"><span>${IC.check}</span>${act.some(x => x.k.libre) ? 'Hoy no hay pagos programados.' : 'Todo al corriente. Hoy nadie tiene pagos pendientes.'}</div>`;
   if (prox.length) h += `<div class="sec">Próximos 7 días</div><div class="card">${prox.map(x => cobroRow(x, 'prox')).join('')}</div>`;
   if (pagaron.length) h += `<div class="sec">Recibos de hoy<span>${fmTotTxt(cobrado)}</span></div><div class="card">${pagaron.map(reciboRow).join('')}</div>`;
   try { if (navigator.setAppBadge) { const nb = atr.length + deHoy.length; nb ? navigator.setAppBadge(nb) : navigator.clearAppBadge(); } } catch (e) {}
-  h += `<div class="foot-note">Toca el círculo ◯ cuando te paguen: se genera el recibo y queda marcado.</div>`;
+  h += `<div class="foot-note">${act.some(x => x.k.libre) ? 'Las cuentas de abonos libres no tienen fecha de cobro. Cuando te paguen, toca <b>Cobrar</b>.' : 'Toca el círculo ◯ cuando te paguen: se genera el recibo y queda marcado.'}</div>`;
   return h;
 }
 function cobroRow({c, k, cl}, tipo) {
@@ -714,7 +721,7 @@ function vCalendario() {
   const ev = {};
   const T = todos();
   T.forEach(({c, k, cl}) => k.cuotas.forEach(q => { if (q.fecha.startsWith(calMes) || q.fecha === calDia) (ev[q.fecha] = ev[q.fecha] || []).push({c, k, cl, q}); }));
-  const recibosDia = DB.abonos.filter(a => a.fecha === calDia);
+  const recibosDia = DB.abonos.filter(a => a.fecha === calDia && !a.sinFecha);
   let cells = '';
   for (let i = 0; i < offset; i++) cells += '<span class="cal-day out"></span>';
   for (let d = 1; d <= dim; d++) {
@@ -763,7 +770,7 @@ function vClientes() {
 function listaClientes() {
   const q = norm(busqueda), f = ruta.filtro || 'todos';
   let L = DB.clientes.map(cl => ({cl, r: resumenCliente(cl)}));
-  if (q) L = L.filter(({cl, r}) => norm(cl.nombre + ' ' + r.items.map(x => x.c.articulo).join(' ')).includes(q) || (cl.telefono || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
+  if (q) L = L.filter(({cl, r}) => norm(cl.nombre + ' ' + r.items.map(x => x.c.articulo + ' ' + (x.c.compras || []).map(y => y.t).join(' ')).join(' ')).includes(q) || (cl.telefono || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
   if (f === 'saldo') L = L.filter(x => x.r.conSaldo);
   if (f === 'atrasados') L = L.filter(x => x.r.conAtraso);
   if (f === 'liquidados') L = L.filter(x => x.r.items.length && !x.r.conSaldo);
@@ -808,7 +815,7 @@ function movimientosCliente(cl) {
     const k = calc(c); let acum = 0;
     if (+c.enganche > 0) movs.push({c, tipo: 'enganche', fecha: c.fechaVenta, monto: +c.enganche, saldo: k.fin, forma: 'Enganche', orden: 0});
     if (+c.pagadoPrevio > 0) { acum = r2(acum + (+c.pagadoPrevio)); movs.push({c, tipo: 'libreta', fecha: c.fechaVenta, monto: +c.pagadoPrevio, saldo: Math.max(0, r2(k.fin - acum)), forma: 'Pagos anteriores (libreta)', orden: 1}); }
-    k.abonos.forEach(a => { acum = r2(acum + (+a.monto)); movs.push({c, a, tipo: 'recibo', fecha: a.fecha, monto: +a.monto, saldo: Math.max(0, r2(k.fin - acum)), forma: metodoTxt(a), info: reciboInfo(a).label, orden: 2 + (a.creado || 0)}); });
+    k.abonos.forEach(a => { acum = r2(acum + (+a.monto)); movs.push({c, a, tipo: 'recibo', fecha: a.fecha, monto: +a.monto, saldo: a.saldoDoc !== undefined ? Math.max(0, a.saldoDoc) : Math.max(0, r2(k.fin - acum)), forma: metodoTxt(a), info: reciboInfo(a).label, orden: 2 + (a.creado || 0)}); });
   });
   return movs.sort((x, y) => y.fecha.localeCompare(x.fecha) || y.orden - x.orden);
 }
@@ -827,7 +834,7 @@ function vHistorial() {
     return h + `<div class="row" ${m.a ? `data-act="verRecibo" data-id="${m.a.id}"` : ''}>
       <span class="micon ${m.tipo === 'recibo' ? 'ok' : ''}">${m.tipo === 'recibo' ? IC.receipt : IC.edit}</span>
       <div class="row-main"><div class="row-title">${fm(m.monto, mon)} <span class="muted small" style="font-weight:500">· ${m.a ? m.a.folio : m.tipo === 'enganche' ? 'Enganche' : 'Libreta'}</span></div>
-        <div class="row-sub">${fFecha(m.fecha)} · ${esc(m.c.articulo)}${m.info ? ' · ' + m.info : ''}</div>
+        <div class="row-sub">${m.a ? fAb(m.a) : fFecha(m.fecha)} · ${esc(m.c.articulo)}${m.info ? ' · ' + m.info : ''}</div>
         <div class="row-sub">${esc(m.forma)} · <b>queda ${fm(m.saldo, mon)}</b></div></div>${m.a ? IC.chev : ''}</div>`;
   }).join('');
   return `<header class="top nav"><button class="back" data-act="atras">${IC.back}Atrás</button><span></span></header>
@@ -835,7 +842,7 @@ function vHistorial() {
     <div class="stats"><div class="stat"><small>Ya pagó en total</small><b class="t-ok">${fmTot(tot.pag)}</b></div>
       <div class="stat"><small>Falta por pagar</small><b class="t-acc">${fmTot(tot.falta)}</b></div></div>
     <div class="sec">Por cuenta</div>
-    <div class="card">${items.map(({c, k}) => { const pct = c.precio > 0 ? Math.min(100, (k.pagado + (+c.enganche || 0)) / c.precio * 100) : 100; return `<div class="row col" data-act="verCredito" data-id="${c.id}">
+    <div class="card">${items.map(({c, k}) => { const pct = k.fin > 0 ? Math.min(100, (k.pagado + (+c.enganche || 0)) / (k.fin + (+c.enganche || 0)) * 100) : 100; return `<div class="row col" data-act="verCredito" data-id="${c.id}">
       <div class="hist-acc"><div><div class="kicker">Cuenta ${cuentaNo(c)}</div><div class="row-title">${esc(c.articulo)}</div></div><div class="amt">${k.liquidado ? '<span class="t-ok">Liquidado</span>' : 'Falta ' + fm(k.saldo, c.moneda)}</div></div>
       <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="row-sub">${progresoTexto(k)} · pagado ${fm(r2(k.pagado + (+c.enganche || 0)), c.moneda)} de ${fm(c.precio, c.moneda)}</div></div>`; }).join('')}</div>
@@ -848,10 +855,11 @@ function creditoCard({c, k}) {
   let foot;
   if (k.liquidado) foot = `Liquidado · ${planTexto(c, k)}`;
   else if (k.atrasado > 0) foot = `<span class="t-bad">Debe ${fm(k.porCobrarHoy, c.moneda)} atrasado</span>`;
+  else if (k.libre) foot = k.ultimo ? `Último abono: ${fAb(k.ultimo)} · <b>${fm(k.ultimo.monto, c.moneda)}</b>` : 'Todavía no ha abonado';
   else foot = `Siguiente: pago ${k.proxima.num} ${fRel(k.proxima.fecha)} · <b>${fm(k.proxima.monto - k.proxima.pagado, c.moneda)}</b>`;
   return `<div class="card cr">
     <div class="cr-top" data-act="verCredito" data-id="${c.id}"><div style="min-width:0"><div class="kicker">Cuenta ${cuentaNo(c)}${c.moneda === 'USD' ? ' · dólares' : ''}</div><div class="row-title">${esc(c.articulo)}</div>
-      <div class="row-sub">${esc(c.categoria || '')} · ${fFecha(c.fechaVenta)}</div></div>${badge(k.estado, k.diasAtraso)}</div>
+      <div class="row-sub">${esc(c.categoria || '')} · ${fVta(c)}</div></div>${badge(k.estado, k.diasAtraso)}</div>
     <div class="cr-nums"><span>${progresoTexto(k)}</span><b>Debe ${fm(k.saldo, c.moneda)}</b></div>
     <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
     <div class="cr-foot">${foot}</div>
@@ -887,8 +895,9 @@ function vCredito() {
         <div><span>A crédito</span><b>${fm(k.fin, mon)}</b></div>
         <div><span>Ya pagó</span><b class="t-ok">${fm(k.pagado, mon)}</b></div>
         <div class="full"><span>Plazos</span><b>${planTexto(c, k)}</b></div>
-        <div><span>Vendido</span><b>${fFecha(c.fechaVenta)}</b></div>
-        <div><span>${k.liquidado ? 'Estado' : 'Siguiente pago'}</span><b>${k.liquidado ? 'Liquidado' : fFecha(k.proxima.fecha)}</b></div>
+        <div><span>Vendido</span><b>${fVta(c)}</b></div>
+        <div><span>${k.liquidado ? 'Estado' : k.libre ? 'Último abono' : 'Siguiente pago'}</span><b>${k.liquidado ? 'Liquidado' : k.libre ? (k.ultimo ? fAb(k.ultimo) : 'Ninguno') : fFecha(k.proxima.fecha)}</b></div>
+        ${c.ajuste ? `<div class="full"><span>Ajuste del cuaderno</span><b>${c.ajuste < 0 ? '- ' : '+ '}${fm(Math.abs(c.ajuste), mon)}</b></div>` : ''}
         ${mon === 'USD' ? '<div class="full"><span>Moneda</span><b>Pactado en dólares</b></div>' : ''}
         ${c.notas ? `<div class="full"><span>Notas</span><b style="font-weight:500">${esc(c.notas)}</b></div>` : ''}
       </div></div>
@@ -897,6 +906,7 @@ function vCredito() {
       <button class="act ${cl.telefono && !k.liquidado ? '' : 'disabled'}" data-act="recordar" data-id="${c.id}">${IC.wa}<span>Recordatorio</span></button>
       <button class="act" data-act="pdfCredito" data-id="${c.id}">${IC.pdf}<span>Estado de cuenta</span></button>
       <button class="act" data-act="editarPedido" data-id="${c.id}">${IC.edit}<span>Editar</span></button></div>
+    ${(c.compras || []).length ? `<div class="sec">Compras<span>${plural(c.compras.length, 'artículo')}</span></div><div class="card">${c.compras.map(x => `<div class="row"><div class="row-main"><div class="row-title">${esc(x.t)}</div><div class="row-sub">${x.f ? fFecha(x.f) : 'Sin fecha'}</div></div><div class="amt">${fm(x.m, mon)}</div></div>`).join('')}</div>` : ''}
     ${k.n ? `<div class="sec">Calendario de pagos<span>${k.pagadas} de ${k.n} pagados</span></div>
     <div class="card">${k.cuotas.map(q => `<div class="row q-${q.estado}" ${q.estado !== 'pagada' ? `data-act="reciboHasta" data-id="${c.id}" data-num="${q.num}"` : q.pagadaCon && q.pagadaCon.id ? `data-act="verRecibo" data-id="${q.pagadaCon.id}"` : ''}>
       <span class="qicon">${qIcon(q)}</span>
@@ -905,7 +915,7 @@ function vCredito() {
     <div class="sec">Recibos<span>${fm(k.abonado, mon)}</span></div>
     <div class="card">${abonos.map(a => `<div class="row" data-act="verRecibo" data-id="${a.id}">
         <span class="micon ok">${IC.receipt}</span>
-        <div class="row-main"><div class="row-title">${fm(a.monto, mon)} <span class="muted small" style="font-weight:500">· ${a.folio}</span></div><div class="row-sub">${fFecha(a.fecha)} · ${metodoTxt(a)}${a.foto ? ' · 📎' : ''}</div></div>${IC.chev}</div>`).join('')}
+        <div class="row-main"><div class="row-title">${fm(a.monto, mon)} <span class="muted small" style="font-weight:500">· ${a.folio}</span></div><div class="row-sub">${fAb(a)} · ${metodoTxt(a)}${a.foto ? ' · 📎' : ''}</div></div>${IC.chev}</div>`).join('')}
       ${c.pagadoPrevio > 0 ? `<div class="row"><span class="micon">${IC.edit}</span><div class="row-main"><div class="row-title">${fm(c.pagadoPrevio, mon)}</div><div class="row-sub">Pagos anteriores (de la libreta)</div></div></div>` : ''}
       ${!abonos.length && !(c.pagadoPrevio > 0) ? '<div class="empty">Aún no hay recibos.</div>' : ''}</div>
     <div class="pad"><button class="btn danger" data-act="borrarCredito" data-id="${c.id}">Eliminar este pedido</button></div>`;
@@ -917,11 +927,13 @@ function vCartera() {
   const act = T.filter(x => !x.k.liquidado);
   const saldo = sumaMon(act, x => x.k.saldo, x => x.c.moneda);
   const atrasado = sumaMon(act, x => x.k.atrasado, x => x.c.moneda);
-  const cobradoMes = m => sumaMon(DB.abonos.filter(a => a.fecha.startsWith(m)), a => a.monto, a => a.moneda);
-  const vendidoMes = sumaMon(DB.creditos.filter(c => (c.fechaVenta || '').startsWith(ym)), c => c.precio, c => c.moneda);
+  const cobradoMes = m => sumaMon(DB.abonos.filter(a => a.fecha.startsWith(m) && !a.sinFecha), a => a.monto, a => a.moneda);
+  const vendidoMes = sumaMon(DB.creditos.filter(c => !c.ventaSinFecha && (c.fechaVenta || '').startsWith(ym)), c => c.precio, c => c.moneda);
   const meses = [];
-  for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const m = iso(d).slice(0, 7); meses.push({t: MESES[d.getMonth()], v: cobradoMes(m).mxn}); }
-  const max = Math.max(1, ...meses.map(x => x.v));
+  for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const m = iso(d).slice(0, 7); meses.push({t: MESES[d.getMonth()], ...cobradoMes(m)}); }
+  const grafica = (key, t, sig) => { const max = Math.max(1, ...meses.map(x => x[key])); return `<div class="sec">Cobrado por mes (${t})</div>
+    <div class="card"><div class="bars">${meses.map((x, i) => { const v = x[key]; return `<div class="${i === 5 ? 'cur' : ''}"><em>${v ? (v >= 1000 ? sig + (v / 1000).toFixed(1).replace('.0', '') + 'k' : sig + Math.round(v)) : ''}</em><i style="height:${(v / max * 100).toFixed(1)}%"></i><span>${x.t}</span></div>`; }).join('')}</div></div>`; };
+  const hayUsd = meses.some(x => x.usd > 0), hayMxn = meses.some(x => x.mxn > 0);
   const porCat = {};
   act.filter(x => x.c.moneda !== 'USD').forEach(x => { const k = x.c.categoria || 'Otro'; porCat[k] = r2((porCat[k] || 0) + x.k.saldo); });
   const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
@@ -931,9 +943,8 @@ function vCartera() {
       <div class="hero-foot">${plural(new Set(act.map(x => x.cl.id)).size, 'cliente')} con saldo · ${plural(act.length, 'cuenta abierta', 'cuentas abiertas')}</div></div>
     <div class="stats" style="margin-top:12px"><div class="stat"><small>Cobrado en ${mes}</small><b class="t-ok">${fmTot(cobradoMes(ym))}</b></div>
       <div class="stat"><small>Vendido en ${mes}</small><b>${fmTot(vendidoMes)}</b></div></div>
-    <div class="sec">Cobrado por mes (pesos)</div>
-    <div class="card"><div class="bars">${meses.map((x, i) => `<div class="${i === 5 ? 'cur' : ''}"><em>${x.v ? (x.v >= 1000 ? '$' + (x.v / 1000).toFixed(1).replace('.0', '') + 'k' : '$' + Math.round(x.v)) : ''}</em><i style="height:${(x.v / max * 100).toFixed(1)}%"></i><span>${x.t}</span></div>`).join('')}</div></div>
-    ${cats.length ? `<div class="sec">Lo que te deben, por tipo</div><div class="card">${cats.map(([k, v]) => `<div class="row"><div class="row-main"><div class="row-title">${esc(k)}</div><div class="bar" style="margin-top:8px"><i style="width:${(v / (saldo.mxn || 1) * 100).toFixed(1)}%"></i></div></div><div class="amt">${money(v)}</div></div>`).join('')}</div>` : ''}
+    ${hayUsd ? grafica('usd', 'cuentas en dólares', '$') : ''}${hayMxn || !hayUsd ? grafica('mxn', 'cuentas en pesos', '$') : ''}
+    ${cats.length > 1 ? `<div class="sec">Lo que te deben, por tipo</div><div class="card">${cats.map(([k, v]) => `<div class="row"><div class="row-main"><div class="row-title">${esc(k)}</div><div class="bar" style="margin-top:8px"><i style="width:${(v / (saldo.mxn || 1) * 100).toFixed(1)}%"></i></div></div><div class="amt">${money(v)}</div></div>`).join('')}</div>` : ''}
     <div class="sec">Reportes en PDF</div>
     <div class="card">
       <div class="row" data-act="pdfCartera"><span class="micon">${IC.pdf}</span><div class="row-main"><div class="row-title">Reporte de cartera</div><div class="row-sub">Quién te debe, cuánto y quién va atrasado</div></div>${IC.chev}</div>
@@ -1006,11 +1017,11 @@ function formPedido(cr, clienteId) {
     ${radio('hayEng', 'si', '<b>Sí hubo</b><small>Dio algo al llevárselo</small>', hayEng === 'si')}${radio('hayEng', 'no', '<b>No hubo</b><small>Todo queda a crédito</small>', hayEng === 'no')}</div>
     <div class="card" id="engFld" style="display:none">${fld('¿De cuánto fue el enganche? <i class="monSym"></i>', `<input name="enganche" type="number" inputmode="decimal" step="0.01" min="0" value="${v.enganche || ''}" placeholder="0" class="big-input">`)}</div>`));
   P.push(paso('plazos', '¿Cómo va a pagar?', '', `<div class="card">
-    <div class="field"><span>¿Cada cuándo paga?</span><div class="seg">${['semanal', 'quincenal', 'mensual'].map(key => radio('frecuencia', key, FREC[key].t, v.frecuencia === key)).join('')}</div></div>
+    <div class="field"><span>¿Cada cuándo paga?</span><div class="seg">${['semanal', 'quincenal', 'mensual', 'libre'].map(key => radio('frecuencia', key, FREC[key].t, v.frecuencia === key)).join('')}</div></div>
     ${fld('¿Qué día de cada mes?', `<input name="diaMes" type="number" inputmode="numeric" min="1" max="31" placeholder="Ej. 15">`, 'id="diaMesFld" style="display:none"')}
-    <div class="field2">${fld('Número de pagos', `<input name="numPagos" type="number" inputmode="numeric" min="1" step="1" value="${k ? k.n || '' : ''}" placeholder="Ej. 10">`)}
+    <div id="plazoFld"><div class="field2">${fld('Número de pagos', `<input name="numPagos" type="number" inputmode="numeric" min="1" step="1" value="${k ? k.n || '' : ''}" placeholder="Ej. 10">`)}
       ${fld('De cuánto cada pago', `<input name="montoPago" type="number" inputmode="decimal" step="0.01" min="0" value="${v.montoPago}" placeholder="0">`)}</div>
-    ${fld('Fecha del primer pago', `<input name="fechaInicio" type="date" value="${v.fechaInicio}" ${cr ? 'data-touched="1"' : ''}>`)}</div>
+    ${fld('Fecha del primer pago', `<input name="fechaInicio" type="date" value="${v.fechaInicio}" ${cr ? 'data-touched="1"' : ''}>`)}</div></div>
     <div class="summary" id="resumenCred"></div>`));
   P.push(paso('notas', nuevo ? 'Notas y listo' : 'Notas', nuevo ? 'Revisa que todo esté bien y guarda.' : '', `<div class="card">${fld('Notas', `<textarea name="notas" rows="3" placeholder="Opcional: talla, color, etc.">${esc(v.notas)}</textarea>`)}</div>
     <details class="card" ${v.pagadoPrevio > 0 ? 'open' : ''}><summary>¿Ya traía pagos anotados en la libreta?</summary>
@@ -1058,6 +1069,7 @@ function validarPaso(p) {
   }
   if (p === 'plazos' && fin > 0) {
     if (!f.frecuencia.value) return 'Elige cada cuándo paga';
+    if (f.frecuencia.value === 'libre') return '';
     if (f.frecuencia.value === 'mensual' && !(parseInt(f.diaMes.value) >= 1 && parseInt(f.diaMes.value) <= 31)) return '¿Qué día de cada mes paga?';
     if (!(n('montoPago') > 0)) return 'Pon el número de pagos o de cuánto será cada pago';
     if (!f.fechaInicio.value) return 'Pon la fecha del primer pago';
@@ -1091,6 +1103,7 @@ function resumenFinal() {
   if (f.hayEng) { const si = f.hayEng.value === 'si'; $('#engFld').style.display = si ? '' : 'none'; if (f.hayEng.value === 'no') f.enganche.value = ''; }
   document.querySelectorAll('.monSym').forEach(e => e.textContent = mon === 'USD' ? '(dólares)' : '(pesos)');
   $('#diaMesFld').style.display = frec === 'mensual' ? '' : 'none';
+  $('#plazoFld').style.display = frec === 'libre' ? 'none' : '';
   const precio = num(f.precio.value), eng = num(f.enganche.value), fin = Math.max(0, r2(precio - eng));
   if (src === 'numPagos' || ((src === 'precio' || src === 'enganche') && parseInt(f.numPagos.value) > 0)) {
     const n = parseInt(f.numPagos.value) || 0; if (n > 0 && fin > 0) f.montoPago.value = Math.ceil(fin / n);
@@ -1105,6 +1118,7 @@ function resumenFinal() {
   let t;
   if (!precio) t = 'Escribe el precio y los plazos para ver el calendario de pagos.';
   else if (fin <= 0) t = 'Quedó pagado de contado con el enganche.';
+  else if (frec === 'libre') t = `Quedan <b>${fm(fin, mon)}</b> a crédito. Va abonando lo que pueda, <b>sin fecha fija</b>.`;
   else if (!m) t = `Quedan <b>${fm(fin, mon)}</b> a crédito. Pon el número de pagos o de cuánto será cada pago.`;
   else {
     const n = Math.ceil(fin / m - 1e-6), ult = r2(fin - m * (n - 1));
@@ -1134,14 +1148,15 @@ function guardarPedido() {
   if (!d.articulo) return toast('Escribe qué pidió');
   if (!(d.precio > 0)) return toast('Escribe el precio');
   if (d.enganche > d.precio) return toast('El enganche no puede ser mayor al precio');
-  const fin = r2(d.precio - d.enganche);
-  if (fin > 0 && !(d.montoPago > 0)) return toast('Pon el número de pagos o de cuánto será cada pago');
+  const fin = r2(d.precio - d.enganche), libre = d.frecuencia === 'libre';
+  if (libre) { d.montoPago = 0; d.fechaInicio = d.fechaVenta; }
+  if (!libre && fin > 0 && !(d.montoPago > 0)) return toast('Pon el número de pagos o de cuánto será cada pago');
   if (fin > 0 && !d.fechaInicio) return toast('Pon la fecha del primer pago');
   if (!d.fechaInicio) d.fechaInicio = d.fechaVenta;
   if (d.pagadoPrevio > fin) return toast('Lo ya pagado no puede ser mayor a lo que quedó a crédito');
   if (nuevoCl) { DB.clientes.push(nuevoCl); clienteId = nuevoCl.id; }
   let id = f.dataset.id;
-  if (id) Object.assign(getCredito(id), d);
+  if (id) { const o = getCredito(id); if (o.fechaVenta !== d.fechaVenta) o.ventaSinFecha = false; Object.assign(o, d); }
   else { id = uid(); DB.creditos.push({id, creado: Date.now(), clienteId, cuenta: ++DB.ajustes.cuentas, ...d}); }
   guardar(); cerrarSheet();
   if (!f.dataset.id) { historial = [{v: 'clientes'}, {v: 'cliente', id: clienteId}]; ruta = {v: 'credito', id}; render(); window.scrollTo(0, 0); toast('Pedido guardado ✓'); }
@@ -1154,21 +1169,21 @@ function formRecibo(creditoId, montoPre) {
   const k = calc(c), cl = getCliente(c.clienteId), mon = c.moneda;
   if (k.liquidado) return toast('Este pedido ya está liquidado 🎉');
   const prox = k.proxima ? r2(k.proxima.monto - k.proxima.pagado) : k.saldo;
-  let monto = montoPre > 0 ? +montoPre : (k.porCobrarHoy > 0 ? k.porCobrarHoy : prox);
+  let monto = montoPre > 0 ? +montoPre : (k.porCobrarHoy > 0 ? k.porCobrarHoy : k.libre ? 0 : prox);
   monto = r2(Math.min(monto, k.saldo));
   const sug = [];
   const addS = (t, v) => { v = r2(Math.min(v, k.saldo)); if (v > 0 && !sug.some(s => Math.abs(s[1] - v) < 0.005)) sug.push([t, v]); };
-  addS('Un pago', prox); if (k.porCobrarHoy > 0) addS('Lo atrasado', k.porCobrarHoy); addS('Liquidar', k.saldo);
+  if (!k.libre) addS('Un pago', prox); if (k.porCobrarHoy > 0) addS('Lo atrasado', k.porCobrarHoy); addS('Liquidar', k.saldo);
   const tc = DB.ajustes.tc || '';
   fotoPendiente = null;
   abrirSheet(`${sheetHead('Generar recibo', 'guardarRecibo', 'Generar')}
-    <div class="sheet-title"><h2>${esc(cl.nombre)}</h2><p>${esc(c.articulo)} · pago ${k.proxima ? k.proxima.num : k.n} de ${k.n} · debe ${fm(k.saldo, mon)}${k.atrasado > 0 ? ` · <span class="t-bad">atrasado ${fm(k.atrasado, mon)}</span>` : ''}</p></div>
+    <div class="sheet-title"><h2>${esc(cl.nombre)}</h2><p>${esc(c.articulo)}${k.libre ? '' : ` · pago ${k.proxima ? k.proxima.num : k.n} de ${k.n}`} · debe ${fm(k.saldo, mon)}${k.atrasado > 0 ? ` · <span class="t-bad">atrasado ${fm(k.atrasado, mon)}</span>` : ''}</p></div>
     <form id="frm" class="form" data-tipo="recibo" data-credito="${c.id}" onsubmit="return false">
       <div class="card"><div class="card-t">¿Cómo te pagó?</div>
-        <div class="pay-row"><span class="micon ok">${IC.cash}</span><label><span>Efectivo (pesos)</span><input name="efectivo" type="number" inputmode="decimal" step="0.01" min="0" placeholder="$0" value="${mon === 'MXN' ? monto : ''}"></label></div>
+        <div class="pay-row"><span class="micon ok">${IC.cash}</span><label><span>Efectivo (pesos)</span><input name="efectivo" type="number" inputmode="decimal" step="0.01" min="0" placeholder="$0" value="${mon === 'MXN' && monto ? monto : ''}"></label></div>
         <div class="pay-row"><span class="micon">${IC.bank}</span><label><span>Transferencia (pesos)</span><input name="transferencia" type="number" inputmode="decimal" step="0.01" min="0" placeholder="$0"></label></div>
         <label class="pay-sub"><span>¿De qué cuenta o banco?</span><input name="cuenta" autocomplete="off" placeholder="Ej. BBVA terminación 1234"></label>
-        <div class="pay-row"><span class="micon">${IC.usd}</span><label><span>Dólares</span><input name="dolares" type="number" inputmode="decimal" step="0.01" min="0" placeholder="US$0" value="${mon === 'USD' ? monto : ''}"></label></div>
+        <div class="pay-row"><span class="micon">${IC.usd}</span><label><span>Dólares</span><input name="dolares" type="number" inputmode="decimal" step="0.01" min="0" placeholder="US$0" value="${mon === 'USD' && monto ? monto : ''}"></label></div>
         <label class="pay-sub" id="tcFld"><span>¿A cuánto tomas el dólar? (pesos por dólar)</span><input name="tc" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ej. 18.50" value="${tc}"></label>
         <div class="qchips">${sug.map(([t, v]) => `<button type="button" class="qchip" data-act="setMonto" data-v="${v}">${t}: ${fmC(v, mon)}</button>`).join('')}</div></div>
       <div class="total-box" id="totRecibo"></div>
@@ -1229,30 +1244,33 @@ function historialCuenta(a) {
   if (+c.pagadoPrevio > 0) { acum = r2(acum + (+c.pagadoPrevio)); tot = r2(tot + (+c.pagadoPrevio)); rows.push({folio: 'Libreta', fecha: null, forma: 'Pagos anteriores', monto: +c.pagadoPrevio, acum: tot, saldo: Math.max(0, r2(k.fin - acum))}); }
   for (const x of k.abonos) {
     acum = r2(acum + (+x.monto)); tot = r2(tot + (+x.monto));
-    rows.push({folio: x.folio, fecha: x.fecha, forma: metodoTxt(x).includes(' + ') ? metodoTxt(x).replace('Transferencia', 'Transf.') : metodoTxt(x), monto: +x.monto, acum: tot, saldo: Math.max(0, r2(k.fin - acum)), cur: x.id === a.id});
+    rows.push({folio: x.folio, fecha: x.fecha, sinFecha: x.sinFecha, forma: metodoTxt(x).includes(' + ') ? metodoTxt(x).replace('Transferencia', 'Transf.') : metodoTxt(x), monto: +x.monto, acum: tot, saldo: x.saldoDoc !== undefined ? Math.max(0, x.saldoDoc) : Math.max(0, r2(k.fin - acum)), cur: x.id === a.id});
     if (x.id === a.id) break;
   }
-  return {rows, c, k, pagadoHasta: tot, falta: Math.max(0, r2(k.fin - acum)), cubiertos: pagosCubiertos(k, acum)};
+  const falta = a.saldoDoc !== undefined ? Math.max(0, a.saldoDoc) : Math.max(0, r2(k.fin - acum)), cubiertos = pagosCubiertos(k, acum);
+  const nAb = rows.filter(r => r.folio !== '-').length;
+  // en abonos libres el total es lo que llevaba comprado hasta ese recibo
+  return {rows, c, k, pagadoHasta: tot, falta, cubiertos, total: k.libre ? r2(tot + falta) : c.precio, avance: k.libre ? `Lleva ${plural(nAb, 'pago')}` : `Van ${cubiertos} de ${k.n} pagos`};
 }
 function reciboHTML(a) {
   const cl = getCliente(a.clienteId), info = reciboInfo(a), h = historialCuenta(a), mon = a.moneda, A = DB.ajustes;
-  const pct = h.c.precio > 0 ? Math.min(100, h.pagadoHasta / h.c.precio * 100) : 100;
+  const pct = h.total > 0 ? Math.min(100, h.pagadoHasta / h.total * 100) : 100;
   return `<div class="receipt">
     <div class="rc-band"><img class="rc-logo" src="${LOGO}" alt="Isabella Boutique"><div class="rc-name">${esc(A.negocio)}${A.giro ? `<small>${esc(A.giro)}</small>` : ''}${A.telefono ? `<small>Tel. ${esc(A.telefono)}</small>` : ''}</div><div class="rc-doc">RECIBO<b>${a.folio}</b></div></div>
-    <div class="rc-meta"><div><span class="rc-k">Fecha</span><b>${fFecha(a.fecha)}</b></div><div><span class="rc-k">Cuenta</span><b>${cuentaNo(h.c)}</b></div><div><span class="rc-k">Concepto</span><b>${info.label}</b></div></div>
+    <div class="rc-meta"><div><span class="rc-k">Fecha</span><b>${fAb(a)}</b></div><div><span class="rc-k">Cuenta</span><b>${cuentaNo(h.c)}</b></div><div><span class="rc-k">Concepto</span><b>${info.label}</b></div></div>
     <div class="rc-body">
       <div class="rc-who"><div><span>Recibí de</span><b>${esc(cl?.nombre)}</b></div><div><span>Por</span><b>${esc(h.c.articulo)}</b></div></div>
       ${partesRecibo(a).map(p => `<div class="rc-line"><div>${p.t}<small>${esc(p.d)}</small></div><b>${fm(p.imp, mon)}</b></div>`).join('')}
       <div class="rc-total"><span>Total de este pago</span><b>${fm(a.monto, mon)}</b></div>
       ${a.nota ? `<div class="rc-line"><small>Nota: ${esc(a.nota)}</small></div>` : ''}
       <div class="rc-sum"><span class="rc-k">Resumen de la cuenta</span>
-        <div class="big">${h.falta <= 0 ? 'Cuenta liquidada 🎉' : `Van ${h.cubiertos} de ${h.k.n} pagos`}</div>
+        <div class="big">${h.falta <= 0 ? 'Cuenta liquidada 🎉' : h.avance}</div>
         <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-        <div class="rc-r"><span>Total del pedido</span><b>${fm(h.c.precio, mon)}</b></div>
+        <div class="rc-r"><span>${h.k.libre ? 'Total de la cuenta' : 'Total del pedido'}</span><b>${fm(h.total, mon)}</b></div>
         <div class="rc-r"><span>Pagado hasta hoy</span><b class="t-ok">${fm(h.pagadoHasta, mon)}</b></div>
         <div class="rc-r"><span>Falta por pagar</span><b class="t-acc">${fm(h.falta, mon)}</b></div></div>
       <div class="rc-hist"><span class="rc-k">Historial de pagos de esta cuenta</span>
-        ${h.rows.map(r => `<div class="h ${r.cur ? 'cur' : ''}"><span>${r.folio !== '-' ? r.folio + ' · ' : ''}${r.fecha ? fFecha(r.fecha) : 'Libreta'}<small>${esc(r.forma)}</small></span><span>${fm(r.monto, mon)}<small>queda ${fm(r.saldo, mon)}</small></span></div>`).join('')}</div>
+        ${h.rows.map(r => `<div class="h ${r.cur ? 'cur' : ''}"><span>${r.folio !== '-' ? r.folio + ' · ' : ''}${r.fecha ? fAb(r) : 'Libreta'}<small>${esc(r.forma)}</small></span><span>${fm(r.monto, mon)}<small>queda ${fm(r.saldo, mon)}</small></span></div>`).join('')}</div>
     </div></div>`;
 }
 function verRecibo(id, recien) {
@@ -1278,7 +1296,7 @@ function listaPago(q) {
   if (!L.length) return '<div class="empty">No hay pedidos pendientes que coincidan.</div>';
   return `<div class="card">${L.map(({c, k, cl}) => `<div class="row" data-act="recibo" data-id="${c.id}">
     <div class="avatar">${esc(iniciales(cl.nombre))}</div>
-    <div class="row-main"><div class="row-title">${esc(cl.nombre)}</div><div class="row-sub">${esc(c.articulo)} · pago ${k.proxima ? k.proxima.num : k.n} de ${k.n}</div></div>
+    <div class="row-main"><div class="row-title">${esc(cl.nombre)}</div><div class="row-sub">${esc(c.articulo)}${k.libre ? '' : ` · pago ${k.proxima ? k.proxima.num : k.n} de ${k.n}`}</div></div>
     <div class="amt">${fmC(k.saldo, c.moneda)}<small>${badge(k.estado, k.diasAtraso)}</small></div></div>`).join('')}</div>`;
 }
 function formAjustes() {
@@ -1313,6 +1331,7 @@ function abrirURL(url) { const a = document.createElement('a'); a.href = url; a.
 function abrirWA(tel, texto) { const n = telWA(tel); if (!n) return toast('Este cliente no tiene teléfono'); abrirURL(`https://wa.me/${n}${texto ? '?text=' + encodeURIComponent(texto) : ''}`); }
 function mensajeRecordatorio(c) {
   const k = calc(c), cl = getCliente(c.clienteId);
+  if (k.libre) return `Hola ${primerNombre(cl.nombre)}, te recuerdo que tu saldo pendiente es de ${fm(k.saldo, c.moneda)} (${c.articulo}). ¿Cuándo te queda bien abonar? ¡Gracias! — ${DB.ajustes.negocio}`;
   const monto = k.porCobrarHoy > 0 ? k.porCobrarHoy : (k.proxima ? k.proxima.monto - k.proxima.pagado : k.saldo);
   return DB.ajustes.mensaje.replace(/\{nombre\}/g, primerNombre(cl.nombre)).replace(/\{monto\}/g, fm(monto, c.moneda)).replace(/\{articulo\}/g, c.articulo)
     .replace(/\{saldo\}/g, fm(k.saldo, c.moneda)).replace(/\{fecha\}/g, k.proxima ? fFecha(k.proxima.fecha) : '').replace(/\{negocio\}/g, DB.ajustes.negocio);
@@ -1472,7 +1491,7 @@ function pdfTotales(p, filas, nota) {
   if (nota) p.text(40, y0 + 14, nota, {size: 11, bold: true, color: ROSE});
   p.y = y0 + h + 10;
 }
-const estadoPDF = k => k.liquidado ? ['Liquidado', OK] : k.atrasado > 0 ? [`Atrasado ${k.diasAtraso} días`, BAD] : k.estado === 'hoy' ? ['Le toca pagar hoy', WARN] : ['Al corriente', OK];
+const estadoPDF = k => k.liquidado ? ['Liquidado', OK] : k.atrasado > 0 ? [`Atrasado ${k.diasAtraso} días`, BAD] : k.estado === 'hoy' ? ['Le toca pagar hoy', WARN] : k.libre ? ['Con saldo', MUT] : ['Al corriente', OK];
 
 function pdfEstado(cl, creditos) {
   const p = new PDF(), hoy = hoyISO();
@@ -1481,20 +1500,21 @@ function pdfEstado(cl, creditos) {
     const k = calc(c), mon = c.moneda, M = v => fm(v, mon);
     pdfHeader(p, 'Estado de cuenta', [`Cuenta ${cuentaNo(c)}`, `Fecha: ${fFecha(hoy)}`]);
     pdfBloque(p, 40, p.y, 'Cliente', [cl.nombre, cl.telefono || '', cl.direccion || ''].filter(Boolean));
-    pdfBloque(p, 315, p.y, 'Pedido', [c.articulo, `${c.categoria || ''} · vendido el ${fFecha(c.fechaVenta)}`, `${planTexto(c, k)}${mon === 'USD' ? ' · en dólares' : ''}`,
-      `Precio ${M(c.precio)} · Enganche ${M(c.enganche || 0)}`]);
+    pdfBloque(p, 315, p.y, 'Pedido', [c.articulo, `${c.categoria || ''} ${c.ventaSinFecha ? '' : ` · vendido el ${fFecha(c.fechaVenta)}`}`, `${planTexto(c, k)}${mon === 'USD' ? ' · en dólares' : ''}`,
+      k.libre ? `Compras ${M(c.precio)}${c.enganche ? ` · Enganche ${M(c.enganche)}` : ''}${c.ajuste ? ` · Ajuste ${c.ajuste < 0 ? '-' : '+'}${M(Math.abs(c.ajuste))}` : ''}` : `Precio ${M(c.precio)} · Enganche ${M(c.enganche || 0)}`]);
     p.y += 88;
     // progreso
     p.rrect(40, p.y, 515, 76, 12, SOFT);
     const [et, ec] = estadoPDF(k);
-    p.text(58, p.y + 28, k.liquidado ? 'Cuenta liquidada' : `Van ${k.pagadas} de ${k.n} pagos`, {size: 17, bold: true});
-    p.text(58, p.y + 45, k.liquidado ? '¡Gracias por completar sus pagos!' : (k.proxima ? `Siguiente: pago ${k.proxima.num} el ${fFecha(k.proxima.fecha)} por ${M(k.proxima.monto - k.proxima.pagado)}` : ''), {size: 9.5, color: MUT});
+    p.text(58, p.y + 28, k.liquidado ? 'Cuenta liquidada' : progresoTexto(k), {size: 17, bold: true});
+    p.text(58, p.y + 45, k.liquidado ? '¡Gracias por completar sus pagos!' : (k.proxima ? `Siguiente: pago ${k.proxima.num} el ${fFecha(k.proxima.fecha)} por ${M(k.proxima.monto - k.proxima.pagado)}` : k.ultimo ? `Último abono: ${fAb(k.ultimo)} por ${M(k.ultimo.monto)}` : ''), {size: 9.5, color: MUT});
     p.rrect(58, p.y + 55, 300, 7, 3.5, '#f3d7e0');
     const pct = k.fin > 0 ? Math.min(1, k.pagado / k.fin) : 1; if (pct > 0) p.rrect(58, p.y + 55, Math.max(7, 300 * pct), 7, 3.5, ROSE);
     p.text(537, p.y + 24, 'QUEDA', {size: 8, bold: true, color: MUT, align: 'right'});
     p.text(537, p.y + 47, M(k.saldo), {size: 20, bold: true, color: ROSE, align: 'right'});
     p.text(537, p.y + 63, et, {size: 9, bold: true, color: ec, align: 'right'});
     p.y += 104;
+    if ((c.compras || []).length) pdfTabla(p, 'Compras', [{t: 'FECHA', w: 110}, {t: 'ARTÍCULO', w: 285}, {t: 'IMPORTE', w: 120, align: 'right'}], c.compras.map(x => [x.f ? fFecha(x.f) : 'Sin fecha', x.t, M(x.m)]));
     if (k.n) {
       const est = {pagada: ['Pagado', OK], vencida: ['Vencido', BAD], hoy: ['Toca hoy', WARN], pendiente: ['Pendiente', MUT]};
       pdfTabla(p, 'Calendario de pagos', [{t: '#', w: 30}, {t: 'FECHA PROGRAMADA', w: 112}, {t: 'MONTO', w: 88, align: 'right'}, {t: 'ESTADO', w: 85}, {t: 'PAGADO EL', w: 100}, {t: 'RECIBO', w: 100}],
@@ -1511,14 +1531,14 @@ function pdfEstado(cl, creditos) {
     if (c.pagadoPrevio > 0) filas.push(['Libreta', '-', 'Pagos anteriores', '', '', M(c.pagadoPrevio)]);
     k.abonos.forEach(a => {
       const tcTxt = a.tc > 0 ? ` a ${money(a.tc)}` : '';
-      filas.push([a.folio, fFecha(a.fecha),
+      filas.push([a.folio, fAb(a),
         a.efectivo ? money(a.efectivo) + (mon === 'USD' ? tcTxt : '') : '-',
         a.transferencia ? money(a.transferencia) + (mon === 'USD' ? tcTxt : '') + (a.cuenta ? ' · ' + a.cuenta : '') : '-',
         a.dolares ? 'US' + money(a.dolares) + (mon === 'MXN' ? tcTxt : '') : '-', M(a.monto)]);
     });
-    if (filas.length) pdfTabla(p, 'Recibos y pagos recibidos', [{t: 'FOLIO', w: 55}, {t: 'FECHA', w: 72}, {t: 'EFECTIVO', w: 75}, {t: 'TRANSFERENCIA', w: 133}, {t: 'DÓLARES', w: 100}, {t: 'TOTAL', w: 80, align: 'right'}], filas);
+    if (filas.length) pdfTabla(p, 'Recibos y pagos recibidos', [{t: 'FOLIO', w: 50}, {t: 'FECHA', w: 70}, {t: 'EFECTIVO', w: 112}, {t: 'TRANSFERENCIA', w: 115}, {t: 'DÓLARES', w: 88}, {t: 'TOTAL', w: 80, align: 'right'}], filas);
     const totPag = M(r2(k.pagado + (+c.enganche || 0)));
-    pdfTotales(p, [['Total pagado (con enganche)', totPag], ['Saldo pendiente', M(k.saldo), true]], 'Gracias por su preferencia.');
+    pdfTotales(p, [[c.enganche > 0 ? 'Total pagado (con enganche)' : 'Total pagado', totPag], ['Saldo pendiente', M(k.saldo), true]], 'Gracias por su preferencia.');
   });
   return p.blob(`${DB.ajustes.negocio} · Estado de cuenta de ${cl.nombre}`);
 }
@@ -1536,7 +1556,7 @@ function pdfProgreso(p, titulo, sub, pct, queda, estado, M) {
 function pdfRecibo(a) {
   const cl = getCliente(a.clienteId), info = reciboInfo(a), h = historialCuenta(a), c = h.c, k = h.k, mon = a.moneda, M = v => fm(v, mon);
   const p = new PDF();
-  pdfHeader(p, 'Recibo de pago', [`Folio ${a.folio}`, `Fecha: ${fFecha(a.fecha)}`, `Cuenta ${cuentaNo(c)}`]);
+  pdfHeader(p, 'Recibo de pago', [`Folio ${a.folio}`, `Fecha: ${fAb(a)}`, `Cuenta ${cuentaNo(c)}`]);
   pdfBloque(p, 40, p.y, 'Recibí de', [cl.nombre, cl.telefono || ''].filter(Boolean));
   pdfBloque(p, 315, p.y, 'Por concepto de', [c.articulo, info.label, planTexto(c, k)]);
   p.y += 74;
@@ -1544,9 +1564,9 @@ function pdfRecibo(a) {
     partesRecibo(a).map(x => [x.t, x.d, M(x.imp)]).concat([Object.assign(['Total de este pago', '', M(a.monto)], {bold: true, fondo: SOFT})]));
   p.y += 4;
   const liq = h.falta <= 0;
-  pdfProgreso(p, liq ? 'Cuenta liquidada' : `Van ${h.cubiertos} de ${k.n} pagos`,
-    `Total del pedido ${M(c.precio)} · pagado hasta hoy ${M(h.pagadoHasta)}`, c.precio > 0 ? h.pagadoHasta / c.precio : 1, M(h.falta), liq ? ['Liquidado', OK] : null, M);
-  const filas = h.rows.map(r => { const f = [r.folio, r.fecha ? fFecha(r.fecha) : '-', r.forma, M(r.monto), M(r.acum), M(r.saldo)]; if (r.cur) { f.bold = true; f.fondo = SOFT; } return f; });
+  pdfProgreso(p, liq ? 'Cuenta liquidada' : h.avance,
+    `${k.libre ? 'Total de la cuenta' : 'Total del pedido'} ${M(h.total)} · pagado hasta hoy ${M(h.pagadoHasta)}`, h.total > 0 ? h.pagadoHasta / h.total : 1, M(h.falta), liq ? ['Liquidado', OK] : null, M);
+  const filas = h.rows.map(r => { const f = [r.folio, r.fecha ? fAb(r) : '-', r.forma, M(r.monto), M(r.acum), M(r.saldo)]; if (r.cur) { f.bold = true; f.fondo = SOFT; } return f; });
   pdfTabla(p, 'Historial de pagos de esta cuenta', [{t: 'FOLIO', w: 58}, {t: 'FECHA', w: 72}, {t: 'FORMA DE PAGO', w: 145}, {t: 'PAGO', w: 75, align: 'right'}, {t: 'LLEVA PAGADO', w: 85, align: 'right'}, {t: 'QUEDA', w: 80, align: 'right'}], filas);
   pdfTotales(p, [['Saldo anterior', M(info.antes)], ['Este pago', '- ' + M(a.monto)], ['Saldo restante', M(info.despues), true]],
     liq ? '¡Cuenta liquidada, gracias!' : '¡Gracias por su pago!');
@@ -1563,10 +1583,10 @@ function pdfHistorial(cl) {
   pdfBloque(p, 315, p.y, 'Resumen', [`Ya pagó: ${fmTotTxt(tot.pag)}`, `Falta: ${fmTotTxt(tot.falta)}`]);
   p.y += 74;
   pdfTabla(p, 'Cuentas', [{t: 'CUENTA', w: 60}, {t: 'PEDIDO', w: 165}, {t: 'AVANCE', w: 95}, {t: 'PAGADO', w: 100, align: 'right'}, {t: 'FALTA', w: 95, align: 'right'}],
-    items.map(({c, k}) => { const r = [cuentaNo(c), c.articulo, k.liquidado ? 'Liquidado' : `${k.pagadas} de ${k.n} pagos`, fm(r2(k.pagado + (+c.enganche || 0)), c.moneda), fm(k.saldo, c.moneda)]; r.colores = [MUT, null, k.liquidado ? OK : null, OK, k.saldo > 0 ? ROSE : MUT]; return r; }));
+    items.map(({c, k}) => { const r = [cuentaNo(c), c.articulo, k.liquidado ? 'Liquidado' : k.libre ? plural(k.abonos.length, 'pago') : `${k.pagadas} de ${k.n} pagos`, fm(r2(k.pagado + (+c.enganche || 0)), c.moneda), fm(k.saldo, c.moneda)]; r.colores = [MUT, null, k.liquidado ? OK : null, OK, k.saldo > 0 ? ROSE : MUT]; return r; }));
   const movs = movimientosCliente(cl).reverse();
   pdfTabla(p, 'Todos los pagos', [{t: 'FECHA', w: 70}, {t: 'FOLIO', w: 55}, {t: 'PEDIDO', w: 125}, {t: 'FORMA DE PAGO', w: 115}, {t: 'PAGO', w: 75, align: 'right'}, {t: 'QUEDA', w: 75, align: 'right'}],
-    movs.map(m => [fFecha(m.fecha), m.a ? m.a.folio : m.tipo === 'enganche' ? 'Eng.' : 'Libreta', `${cuentaNo(m.c)} ${m.c.articulo}`, m.forma, fm(m.monto, m.c.moneda), fm(m.saldo, m.c.moneda)]));
+    movs.map(m => [m.a ? fAb(m.a) : fFecha(m.fecha), m.a ? m.a.folio : m.tipo === 'enganche' ? 'Eng.' : 'Libreta', `${cuentaNo(m.c)} ${m.c.articulo}`, m.forma, fm(m.monto, m.c.moneda), fm(m.saldo, m.c.moneda)]));
   pdfTotales(p, [['Ya pagó en total', fmTotTxt(tot.pag)], ['Falta por pagar', fmTotTxt(tot.falta), true]], 'Gracias por su preferencia.');
   return p.blob(`${DB.ajustes.negocio} · Historial de pagos de ${cl.nombre}`);
 }function pdfCartera() {
@@ -1580,7 +1600,7 @@ function pdfHistorial(cl) {
   p.y += 84;
   if (!act.length) p.text(40, p.y, 'No hay saldos pendientes.', {size: 10, color: MUT});
   else pdfTabla(p, 'Cuentas con saldo', [{t: 'CLIENTE', w: 125}, {t: 'ARTÍCULO', w: 115}, {t: 'AVANCE', w: 55}, {t: 'SALDO', w: 80, align: 'right'}, {t: 'ATRASADO', w: 70, align: 'right'}, {t: 'SIGUIENTE', w: 70}],
-    act.map(({c, k, cl}) => { const r = [cl.nombre, c.articulo, `${k.pagadas}/${k.n}`, fm(k.saldo, c.moneda), k.atrasado > 0 ? fm(k.atrasado, c.moneda) : '-', k.proxima ? fCorta(k.proxima.fecha) : '-']; r.colores = [null, null, MUT, null, k.atrasado > 0 ? BAD : null, null]; return r; }));
+    act.map(({c, k, cl}) => { const r = [cl.nombre, c.articulo, k.libre ? plural(k.abonos.length, 'pago') : `${k.pagadas}/${k.n}`, fm(k.saldo, c.moneda), k.atrasado > 0 ? fm(k.atrasado, c.moneda) : '-', k.proxima ? fCorta(k.proxima.fecha) : k.libre ? 'Libre' : '-']; r.colores = [null, null, MUT, null, k.atrasado > 0 ? BAD : null, null]; return r; }));
   return p.blob(`${DB.ajustes.negocio} · Reporte de cartera`);
 }
 function pdfMes() {
@@ -1608,9 +1628,27 @@ function exportar() {
     Store.put('kv', 'data', DB); render(); toast('Respaldo listo. Guárdalo en un lugar seguro.');
   });
 }
+// Clientes de ejemplo: solo se reconocen si coinciden nombre Y teléfono
+const EJEMPLOS = {'María Fernanda López': '55 1234 5678', 'Rosa Elena Martínez': '55 8765 4321', 'Guadalupe Hernández': '55 2468 1357', 'Karla Jiménez': '55 1357 2468', 'Sofía Ramírez': '55 9876 1234', 'Patricia Gómez': '55 3141 5926', 'Lucía Treviño': '656 123 4567'};
+// Agrega los clientes del cuaderno, quita los de ejemplo y conserva todo lo demás
+async function agregarCuaderno(n) {
+  if (DB.clientes.some(c => String(c.id).startsWith('cuad-'))) return alert('Los clientes del cuaderno ya están cargados. No se cambió nada.');
+  const demo = new Set(DB.clientes.filter(c => EJEMPLOS[c.nombre] && EJEMPLOS[c.nombre] === c.telefono).map(c => c.id)), quedan = DB.clientes.length - demo.size;
+  if (!confirm(`Se agregarán ${plural(n.clientes.length, 'cliente')} del cuaderno con ${plural(n.abonos.length, 'pago')}.\n\nSe quitarán ${plural(demo.size, 'cliente')} de ejemplo.${quedan ? `\nSe conservan ${plural(quedan, 'cliente')} que ya tenías.` : ''}\n\n¿Continuar?`)) return;
+  const A = DB.ajustes, fotosDemo = DB.abonos.filter(a => demo.has(a.clienteId) && a.foto).map(a => a.id);
+  const creditos = DB.creditos.filter(c => !demo.has(c.clienteId)), abonos = DB.abonos.filter(a => !demo.has(a.clienteId));
+  if (!creditos.length) A.cuentas = 0;
+  if (!abonos.length) A.folio = 0;
+  DB.clientes = DB.clientes.filter(c => !demo.has(c.id)).concat(n.clientes);
+  DB.creditos = creditos.concat(n.creditos.map(c => ({...c, cuenta: ++A.cuentas})));
+  DB.abonos = abonos.concat(n.abonos.map(a => ({...a, folio: 'R-' + String(++A.folio).padStart(4, '0')})));
+  for (const id of fotosDemo) { delete FOTOS[id]; await Store.del('fotos', id); }
+  await guardar(); historial = []; ruta = {v: 'clientes'}; render(); toast('Clientes del cuaderno cargados ✓');
+}
 async function importar(file) {
   try {
     const data = JSON.parse(await file.text());
+    if (data.app === 'mi-cartera' && data.agregar) return await agregarCuaderno(data.agregar);
     if (data.app !== 'mi-cartera' || !data.db || !Array.isArray(data.db.clientes)) throw new Error('formato');
     if (!confirm(`Este respaldo es del ${fFecha(String(data.fecha).slice(0, 10))} y tiene ${plural(data.db.clientes.length, 'cliente')}.\n\nSe REEMPLAZARÁ todo lo que hay ahora en la app. ¿Continuar?`)) return;
     DB = Object.assign(nuevaDB(), data.db); DB.ajustes = Object.assign({}, DEF_AJUSTES, DB.ajustes, {cambios: 0}); migrar();
@@ -1723,7 +1761,7 @@ const ACT = {
   waCliente: d => { const cl = getCliente(d.id), act = resumenCliente(cl).items.filter(x => !x.k.liquidado).sort((a, b) => b.k.atrasado - a.k.atrasado); abrirWA(cl.telefono, act.length ? mensajeRecordatorio(act[0].c) : ''); },
   confirmWA: d => {
     const a = getAbono(d.id), cl = getCliente(a.clienteId), info = reciboInfo(a);
-    abrirWA(cl.telefono, `Hola ${primerNombre(cl.nombre)}, recibí tu pago de ${fm(a.monto, a.moneda)} del ${fFecha(a.fecha)} por ${info.c.articulo} (${info.label}, recibo ${a.folio}). ` +
+    abrirWA(cl.telefono, `Hola ${primerNombre(cl.nombre)}, recibí tu pago de ${fm(a.monto, a.moneda)}${a.sinFecha ? '' : ` del ${fFecha(a.fecha)}`} por ${info.c.articulo} (${info.label}, recibo ${a.folio}). ` +
       (info.despues > 0 ? `Tu saldo pendiente es de ${fm(info.despues, a.moneda)}.` : '¡Con esto quedó liquidado! 🎉') + ` ¡Gracias! — ${DB.ajustes.negocio}`);
   },
   reciboPDF: d => { const a = getAbono(d.id); vistaPDF(pdfRecibo(a), nombreArchivo(`Recibo ${a.folio} ${getCliente(a.clienteId).nombre}.pdf`)); },
