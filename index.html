@@ -668,6 +668,7 @@ function vHoy() {
       <div><small>Cobrado hoy</small><b>${fmTot(cobrado)}</b></div></div>
     <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
     <div class="hero-foot">${deHoy.length} les toca hoy · ${plural(atr.length, 'atrasado')} · ${plural(pagaron.length, 'recibo')} hoy</div></div>`;
+  if (!hayCuaderno()) h += `<div class="welcome"><h2>Carga los clientes del cuaderno</h2><p>Se agregan a los que ya tienes. Escribe tu clave.</p>${formClave()}</div>`;
   h += avisoRespaldo();
   if (deHoy.length) h += `<div class="sec">Les toca pagar hoy<span>${fmTotTxt(sumaMon(deHoy, x => x.k.deHoy, x => x.c.moneda))}</span></div><div class="card">${deHoy.map(x => cobroRow(x, 'hoy')).join('')}</div>`;
   if (atr.length) h += `<div class="sec">Atrasados<span>${fmTotTxt(sumaMon(atr, x => x.k.porCobrarHoy, x => x.c.moneda))}</span></div><div class="card">${atr.map(x => cobroRow(x, 'atr')).join('')}</div>`;
@@ -697,12 +698,14 @@ function reciboRow(a) {
     <div class="row-main"><div class="row-title">${esc(cl ? cl.nombre : '—')}</div><div class="row-sub">${a.folio} · ${metodoTxt(a)} · ${esc(c ? c.articulo : '')}</div></div>
     <div class="amt t-ok">+${fmC(a.monto, a.moneda)}</div></div>`;
 }
+const hayCuaderno = () => DB.clientes.some(c => String(c.id).startsWith('cuad-'));
+const formClave = () => `<form id="frmClave" class="form" onsubmit="return false"><div class="card">${fld('Clave', '<input name="clave" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" class="big-input">')}</div>
+    <button type="button" class="btn" data-act="cargarNube" id="btnNube">${IC.check}Ver mis clientes</button></form>`;
 function bienvenida() {
   return `<div class="welcome"><img class="welcome-logo" src="${LOGO}" alt="Isabella Boutique">
-    <h2>Tu libreta, ahora digital</h2>
-    <p>Aquí llevas a tus clientes, sus pedidos a crédito, el calendario de cobros y los recibos de cada pago. Todo se guarda solo en este teléfono.</p>
-    <button class="btn" data-act="nuevoPedido">${IC.plus}Registrar mi primer pedido</button>
-    <button class="btn soft" data-act="demo">Ver cómo funciona con ejemplos</button></div>`;
+    <h2>Tus clientes ya están listos</h2>
+    <p>Escribe tu clave para cargarlos. Solo se pide una vez en cada teléfono.</p>
+    ${formClave()}</div>`;
 }
 function avisoRespaldo() {
   const a = DB.ajustes;
@@ -1630,20 +1633,51 @@ function exportar() {
 }
 // Clientes de ejemplo: solo se reconocen si coinciden nombre Y teléfono
 const EJEMPLOS = {'María Fernanda López': '55 1234 5678', 'Rosa Elena Martínez': '55 8765 4321', 'Guadalupe Hernández': '55 2468 1357', 'Karla Jiménez': '55 1357 2468', 'Sofía Ramírez': '55 9876 1234', 'Patricia Gómez': '55 3141 5926', 'Lucía Treviño': '656 123 4567'};
-// Agrega los clientes del cuaderno, quita los de ejemplo y conserva todo lo demás
+const esEjemplo = c => !!EJEMPLOS[c.nombre] && EJEMPLOS[c.nombre] === c.telefono;
+function quitarEjemplos() {
+  const demo = new Set(DB.clientes.filter(esEjemplo).map(c => c.id)); if (!demo.size) return false;
+  DB.abonos.filter(a => demo.has(a.clienteId) && a.foto).forEach(a => { delete FOTOS[a.id]; Store.del('fotos', a.id); });
+  DB.clientes = DB.clientes.filter(c => !demo.has(c.id));
+  DB.creditos = DB.creditos.filter(c => !demo.has(c.clienteId));
+  DB.abonos = DB.abonos.filter(a => !demo.has(a.clienteId));
+  return true;
+}
+// Agrega los clientes del cuaderno y conserva todo lo que ya había
 async function agregarCuaderno(n) {
-  if (DB.clientes.some(c => String(c.id).startsWith('cuad-'))) return alert('Los clientes del cuaderno ya están cargados. No se cambió nada.');
-  const demo = new Set(DB.clientes.filter(c => EJEMPLOS[c.nombre] && EJEMPLOS[c.nombre] === c.telefono).map(c => c.id)), quedan = DB.clientes.length - demo.size;
-  if (!confirm(`Se agregarán ${plural(n.clientes.length, 'cliente')} del cuaderno con ${plural(n.abonos.length, 'pago')}.\n\nSe quitarán ${plural(demo.size, 'cliente')} de ejemplo.${quedan ? `\nSe conservan ${plural(quedan, 'cliente')} que ya tenías.` : ''}\n\n¿Continuar?`)) return;
-  const A = DB.ajustes, fotosDemo = DB.abonos.filter(a => demo.has(a.clienteId) && a.foto).map(a => a.id);
-  const creditos = DB.creditos.filter(c => !demo.has(c.clienteId)), abonos = DB.abonos.filter(a => !demo.has(a.clienteId));
-  if (!creditos.length) A.cuentas = 0;
-  if (!abonos.length) A.folio = 0;
-  DB.clientes = DB.clientes.filter(c => !demo.has(c.id)).concat(n.clientes);
-  DB.creditos = creditos.concat(n.creditos.map(c => ({...c, cuenta: ++A.cuentas})));
-  DB.abonos = abonos.concat(n.abonos.map(a => ({...a, folio: 'R-' + String(++A.folio).padStart(4, '0')})));
-  for (const id of fotosDemo) { delete FOTOS[id]; await Store.del('fotos', id); }
-  await guardar(); historial = []; ruta = {v: 'clientes'}; render(); toast('Clientes del cuaderno cargados ✓');
+  if (hayCuaderno()) { toast('Los clientes ya están cargados'); return; }
+  quitarEjemplos();
+  const A = DB.ajustes;
+  if (!DB.creditos.length) A.cuentas = 0;
+  if (!DB.abonos.length) A.folio = 0;
+  DB.clientes = DB.clientes.concat(n.clientes);
+  DB.creditos = DB.creditos.concat(n.creditos.map(c => ({...c, cuenta: ++A.cuentas})));
+  DB.abonos = DB.abonos.concat(n.abonos.map(a => ({...a, folio: 'R-' + String(++A.folio).padStart(4, '0')})));
+  await guardar(); historial = []; ruta = {v: 'clientes'}; render(); window.scrollTo(0, 0); toast(`${plural(n.clientes.length, 'cliente')} cargados ✓`);
+}
+// El archivo publicado va cifrado: sin la clave no se puede leer
+async function abrirCifrado(j, clave) {
+  const bin = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), S = crypto.subtle, iv = bin(j.iv), ct = bin(j.ct);
+  const base = await S.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveBits']);
+  const k = await S.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: bin(j.sal), iterations: j.it}, base, 512);
+  const hk = await S.importKey('raw', k.slice(32), {name: 'HMAC', hash: 'SHA-256'}, false, ['verify']);
+  const todo = new Uint8Array(iv.length + ct.length); todo.set(iv); todo.set(ct, iv.length);
+  if (!await S.verify('HMAC', hk, bin(j.mac), todo)) return null;
+  const ak = await S.importKey('raw', k.slice(0, 32), 'AES-CBC', false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await S.decrypt({name: 'AES-CBC', iv}, ak, ct)));
+}
+let cargandoNube = false;
+async function cargarNube() {
+  const f = $('#frmClave'); if (!f || cargandoNube) return;
+  const clave = f.clave.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clave.length !== 12) return toast('La clave tiene 12 letras y números');
+  cargandoNube = true; const b = $('#btnNube'); b.textContent = 'Cargando…';
+  let msg = '';
+  try {
+    let j; try { const r = await fetch('clientes.json', {cache: 'no-store'}); if (!r.ok) throw 0; j = await r.json(); } catch (e) { msg = 'No se pudo descargar. Revisa tu internet.'; }
+    if (j) { const d = await abrirCifrado(j, clave); if (d) await agregarCuaderno(d.agregar); else msg = 'Esa clave no es correcta'; }
+  } catch (e) { msg = 'No se pudo cargar: ' + e.message; }
+  cargandoNube = false;
+  if (msg) { b.innerHTML = `${IC.check}Ver mis clientes`; toast(msg); }
 }
 async function importar(file) {
   try {
@@ -1679,39 +1713,6 @@ function comprimir(file) {
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('imagen')); };
     img.src = url;
   });
-}
-
-// ---------- datos de ejemplo ----------
-function demo() {
-  const H = hoyISO(), d = n => addDias(H, n), A = DB.ajustes;
-  const cl = (nombre, telefono, direccion = '', notas = '') => { const x = {id: uid(), creado: Date.now(), nombre, telefono, direccion, notas}; DB.clientes.push(x); return x.id; };
-  const cr = (clienteId, articulo, categoria, precio, enganche, frecuencia, montoPago, fechaVenta, fechaInicio, extra = {}) => { const x = {id: uid(), creado: Date.now(), cuenta: ++A.cuentas, clienteId, articulo, categoria, moneda: 'MXN', precio, enganche, frecuencia, montoPago, fechaVenta, fechaInicio, pagadoPrevio: 0, notas: '', ...extra}; DB.creditos.push(x); return x.id; };
-  const ab = (creditoId, fecha, p) => { const c = getCredito(creditoId); const m = c.moneda === 'USD' ? r2((p.dolares || 0) + ((p.efectivo || 0) + (p.transferencia || 0)) / (p.tc || 1)) : r2((p.efectivo || 0) + (p.transferencia || 0) + (p.dolares || 0) * (p.tc || 0));
-    DB.abonos.push({id: uid(), folio: 'R-' + String(++A.folio).padStart(4, '0'), creditoId, clienteId: c.clienteId, moneda: c.moneda, efectivo: 0, transferencia: 0, cuenta: '', dolares: 0, tc: 0, nota: '', foto: false, ...p, monto: m, fecha, creado: Date.now() + DB.abonos.length}); };
-  const a = cl('María Fernanda López', '55 1234 5678', 'Col. Centro, junto a la farmacia');
-  const c1 = cr(a, 'Perfume floral 100 ml', 'Perfume', 2400, 400, 'semanal', 200, d(-49), d(-42));
-  [-42, -35, -28, -21, -14].forEach((n, i) => ab(c1, d(n), i % 2 ? {transferencia: 200, cuenta: 'BBVA ·· 4521'} : {efectivo: 200}));
-  const b = cl('Rosa Elena Martínez', '55 8765 4321', '', 'Le pagan los viernes');
-  const c2 = cr(b, 'Conjunto deportivo y tenis', 'Ropa', 1800, 300, 'quincenal', 250, d(-60), d(-45));
-  [-45, -30, -15].forEach(n => ab(c2, d(n), {efectivo: 250}));
-  const c7 = cr(b, 'Blusa y pantalón', 'Ropa', 900, 100, 'semanal', 100, d(-14), d(-7));
-  ab(c7, d(-7), {efectivo: 100});
-  const c = cl('Guadalupe Hernández', '55 2468 1357');
-  const c3 = cr(c, 'Cadena de plata 925', 'Joyería', 1500, 0, 'semanal', 150, d(-35), d(-28));
-  ab(c3, d(-28), {transferencia: 150, cuenta: 'Santander ·· 9910'});
-  const e = cl('Karla Jiménez', '55 1357 2468', 'Trabaja en la tienda de la esquina');
-  const c4 = cr(e, 'Botines de piel', 'Zapatos', 1200, 200, 'mensual', 250, d(-40), addPeriodo(d(-40), 'mensual', 1));
-  ab(c4, addPeriodo(d(-40), 'mensual', 1), {efectivo: 50, dolares: 10, tc: 20});
-  const f = cl('Sofía Ramírez', '55 9876 1234');
-  const c5 = cr(f, 'Perfume cítrico 50 ml', 'Perfume', 950, 150, 'semanal', 100, d(-63), d(-56));
-  for (let i = 0; i < 8; i++) ab(c5, d(-56 + i * 7), {efectivo: 100});
-  const g = cl('Patricia Gómez', '55 3141 5926', '', 'Venía de la libreta');
-  cr(g, 'Aretes de oro 10k', 'Joyería', 2600, 0, 'semanal', 200, d(-37), d(-30), {pagadoPrevio: 1000});
-  const h = cl('Lucía Treviño', '656 123 4567', 'Cd. Juárez');
-  const c8 = cr(h, 'Bolsa de piel importada', 'Otro', 300, 50, 'quincenal', 50, d(-32), d(-17), {moneda: 'USD'});
-  ab(c8, d(-17), {dolares: 50}); ab(c8, d(-2), {efectivo: 460, tc: 18.4});
-  A.tc = 18.4;
-  guardar(); render(); toast('Datos de ejemplo cargados');
 }
 
 // ---------- acciones ----------
@@ -1773,7 +1774,7 @@ const ACT = {
   compartirPDF: () => PDF_ACTUAL && compartirArchivo(PDF_ACTUAL.blob, PDF_ACTUAL.nombre),
   exportar,
   importar: () => { const i = $('#importInp'); i.value = ''; i.click(); },
-  ajustes: formAjustes, guardarAjustes, borrarTodo, demo
+  ajustes: formAjustes, guardarAjustes, borrarTodo, cargarNube
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -1788,7 +1789,7 @@ const onCampo = e => {
   else if (t.form && t.form.dataset.tipo === 'recibo') reciboCalc();
 };
 document.addEventListener('input', onCampo);
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && WIZ && e.target.form && e.target.form.classList.contains('wiz') && e.target.tagName === 'INPUT') { e.preventDefault(); wizSig(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.form && e.target.form.id === 'frmClave') { e.preventDefault(); cargarNube(); return; } if (e.key === 'Enter' && WIZ && e.target.form && e.target.form.classList.contains('wiz') && e.target.tagName === 'INPUT') { e.preventDefault(); wizSig(); } });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'fotoInp' && t.files[0]) {
@@ -1807,6 +1808,7 @@ async function init() {
     if (d) { DB = Object.assign(nuevaDB(), d); DB.ajustes = Object.assign({}, DEF_AJUSTES, d.ajustes); }
     migrar();
     FOTOS = await Store.all('fotos');
+    if (quitarEjemplos()) await Store.put('kv', 'data', DB);
   } catch (e) { toast('Error al leer los datos: ' + e.message); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   aplicarTema(); tabs(); render();
