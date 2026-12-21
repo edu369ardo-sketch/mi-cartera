@@ -412,6 +412,13 @@ body.locked #view,body.locked #tabs,body.locked #sheet-root,body.locked #menu-ro
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 [hidden]{display:none!important}
 .stat sub{display:block;font-size:13px;line-height:1.4;font-weight:600;vertical-align:baseline;color:var(--muted)}
+
+/* ---- elegir cliente ---- */
+#cliExist{min-height:58vh}.busca-fija{position:sticky;top:50px;z-index:1;background:var(--bg);padding:12px 0 8px}.busca-fija .search{margin:0 16px;height:50px}.busca-fija .search:focus-within{border-color:var(--acc)}
+.letra{padding:12px 20px 4px;font-size:14px;font-weight:700;color:var(--acc)}
+.cli-op{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:9px 20px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink);transition:background .12s}.cli-op:active,.cli-op[aria-pressed=true]{background:var(--acc-soft)}
+.cli-op[aria-pressed=true] .avatar{background:var(--acc);color:var(--acc-ink)}.cli-op b,.cli-op small{display:block}.cli-op .row-main b{font-size:16.5px;font-weight:650;overflow-wrap:anywhere}.cli-op small{color:var(--muted);font-size:13.5px}
+.cli-debe{text-align:right;flex:none;font-size:15px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body class="locked">
@@ -1112,7 +1119,7 @@ function listaClientes() {
   L.sort((a, b) => a.cl.nombre.localeCompare(b.cl.nombre, 'es'));
   if (!L.length) return `<div class="empty">${DB.clientes.length ? 'No hay clientes que coincidan.' : 'Todavía no tienes clientes.<br>Toca <b>+</b> para registrar un pedido.'}</div>`;
   return `<div class="card">${L.map(({cl, r}) => `<div class="row" data-act="${f === 'sindia' ? 'formCobro' : 'verCliente'}" data-id="${cl.id}">
-      <div class="avatar">${esc(iniciales(cl.nombre))}</div>
+      <div class="avatar">${esc(iniciales(cl.nombre.replace(/\(.*?\)/g, '').trim() || cl.nombre))}</div>
       <div class="row-main"><div class="row-title">${esc(cl.nombre)}</div><div class="row-sub">${cl.cobro && cl.cobro.tipo ? cobroTexto(cl) : 'Sin día de cobro'}</div><div class="row-sub">${(u => u ? `Pagó ${fmC(u.monto, u.moneda)} el ${fFecha(u.fecha)}` : 'Sin pagos')(ultimoPago(cl.id))}</div></div>
       <div class="amt">${r.conSaldo ? fmTotTxt(r.saldo).replace('.00', '') : ''}<small>${badge(r.estado, r.dias)}</small></div></div>`).join('')}</div>
     <div class="foot-note">${plural(L.length, 'cliente')}</div>`;
@@ -1127,7 +1134,7 @@ function vCliente() {
   const tel = (cl.telefono || '').replace(/[^\d+]/g, '');
   const act = items.filter(x => !x.k.liquidado).length;
   return `<header class="top nav"><button class="back" data-act="atras">${IC.back}Atrás</button><button class="linkbtn" data-act="editarCliente" data-id="${cl.id}">Editar</button></header>
-    <div class="profile"><div class="avatar lg">${esc(iniciales(cl.nombre))}</div><h2>${esc(cl.nombre)}</h2>
+    <div class="profile"><div class="avatar lg">${esc(iniciales(cl.nombre.replace(/\(.*?\)/g, '').trim() || cl.nombre))}</div><h2>${esc(cl.nombre)}</h2>
       <div class="muted">${esc(cl.telefono || 'Sin teléfono')}</div>${cl.direccion ? `<div class="muted small">${esc(cl.direccion)}</div>` : ''}</div>
     <div class="actions4">
       <a class="act ${tel ? '' : 'disabled'}" href="tel:${esc(tel)}">${IC.phone}<span>Llamar</span></a>
@@ -1311,6 +1318,33 @@ function guardarCliente() {
 
 // ---- Nuevo pedido: paso a paso, una pregunta por pantalla ----
 let WIZ = null;
+// buscador para elegir a un cliente que ya existe
+function buscarClientes(q) {
+  const W = norm(q).split(/\s+/).filter(Boolean);
+  return DB.clientes.map(cl => {
+    const n = norm(cl.nombre), tel = (cl.telefono || '').replace(/\D/g, ''), arts = DB.creditos.filter(c => c.clienteId === cl.id).flatMap(c => (c.compras || []).length ? c.compras.map(x => x.t) : [c.articulo]);
+    const enArt = (t, w) => (' ' + norm(t).replace(/[^a-z0-9]+/g, ' ')).includes(' ' + w); // solo al inicio de una palabra
+    const porNombre = W.every(w => n.includes(w)), dig = q.replace(/[\s()+-]/g, '');
+    if (!porNombre && !W.every(w => n.includes(w) || arts.some(t => enArt(t, w))) && !(/^\d{3,}$/.test(dig) && tel.includes(dig))) return null;
+    return {cl, art: porNombre ? '' : arts.find(t => W.some(w => enArt(t, w))) || '', orden: !W.length ? 0 : n.startsWith(W[0]) ? 0 : porNombre ? 1 : 2};
+  }).filter(Boolean).sort((a, b) => a.orden - b.orden || a.cl.nombre.localeCompare(b.cl.nombre, 'es'));
+}
+function listaElegir(q) {
+  const L = buscarClientes(q), f = $('#frm'), sel = f && f.clienteId ? f.clienteId.value : ''; let letra = '';
+  if (!L.length) return `<div class="empty">Ningún cliente coincide con “${esc(q.trim())}”.</div><div class="pad"><button type="button" class="btn soft" data-act="cliDesdeBusca">${IC.plus}Registrar como cliente nuevo</button></div>`;
+  return L.map(({cl, art}) => {
+    const r = resumenCliente(cl), u = ultimoPago(cl.id), l = norm(cl.nombre).charAt(0).toUpperCase(), cab = !q.trim() && l !== letra ? `<div class="letra">${esc(letra = l)}</div>` : '';
+    return `${cab}<button type="button" class="cli-op" data-act="elegirCli" data-id="${cl.id}" aria-pressed="${cl.id === sel}"><span class="avatar">${cl.id === sel ? IC.check : esc(iniciales(cl.nombre.replace(/\(.*?\)/g, '').trim() || cl.nombre))}</span>
+      <span class="row-main"><b>${esc(cl.nombre)}</b><small>${art ? 'Compró ' + esc(art) : u ? `Pagó ${fmC(u.monto, u.moneda)} el ${fFecha(u.fecha)}` : 'Sin pagos'}</small></span><span class="cli-debe">${r.conSaldo ? `<small>Debe</small><b>${fmTotTxt(r.saldo).replace(/\.00/g, '')}</b>` : '<small>Sin deuda</small>'}</span></button>`;
+  }).join('');
+}
+function elegirCli(d) { const f = $('#frm'); f.clienteId.value = d.id; $('#listaCli').innerHTML = listaElegir($('#buscarCli').value); credCalc(); wizSig(); }
+function cliDesdeBusca() {
+  const f = $('#frm'), t = $('#buscarCli').value.trim(), n = t.replace(/\D/g, '');
+  f.querySelector('[name=modoCliente][value=nuevo]').checked = true; $('#buscarCli').value = ''; $('#listaCli').innerHTML = listaElegir('');
+  if (/^[\d\s()+-]+$/.test(t)) f.telefono.value = n; else f.nombre.value = t.replace(/(^|\s)\S/g, x => x.toUpperCase());
+  credCalc(); (f.nombre.value ? f.telefono : f.nombre).focus();
+}
 function formPedido(cr, clienteId) {
   const hoy = hoyISO(), nuevo = !cr;
   const v = cr || {clienteId, articulo: '', categoria: '', moneda: '', precio: '', enganche: '', fechaVenta: hoy, frecuencia: '', montoPago: '', fechaInicio: addPeriodo(hoy, 'semanal', 1), pagadoPrevio: '', notas: ''};
@@ -1320,18 +1354,20 @@ function formPedido(cr, clienteId) {
   const paso = (p, q, sub, body) => `<section class="paso" data-p="${p}"><div class="paso-q">${q}</div>${sub ? `<div class="paso-sub">${sub}</div>` : ''}${body}</section>`;
   const P = [];
   if (!v.clienteId) {
-    P.push(paso('cliente', '¿Quién es la clienta?', 'Nombre y WhatsApp.', `<div class="card">
+    P.push(paso('cliente', '¿Quién es la clienta?', '', `<div class="card">
       ${clientes.length ? `<div class="field"><div class="seg">${radio('modoCliente', 'nuevo', 'Cliente nuevo', true)}${radio('modoCliente', 'existente', 'Ya es cliente')}</div></div>` : ''}
       <div id="cliNuevo">${fld('Nombre', '<input name="nombre" autocomplete="off" autocapitalize="words" placeholder="Ej. María López">')}
         ${fld('Teléfono de WhatsApp', '<input name="telefono" type="tel" inputmode="tel" placeholder="10 dígitos">')}</div>
-      <div id="cliExist" style="display:none">${fld('Elige al cliente', `<select name="clienteId"><option value="">Elige…</option>${clientes.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>`)}</div></div>`));
+      </div><div id="cliExist" style="display:none"><input type="text" name="clienteId" hidden>
+        <div class="busca-fija"><div class="search">${IC.search}<input id="buscarCli" type="search" placeholder="Nombre, teléfono o artículo" aria-label="Buscar cliente" autocomplete="off" autocorrect="off" enterkeyhint="search"></div></div>
+        <div id="listaCli">${listaElegir('')}</div></div>`));
   }
   let info = '';
   if (v.clienteId && !cr) {
     const cl = getCliente(v.clienteId), otros = DB.creditos.filter(c => c.clienteId === v.clienteId && !calc(c).liquidado).length;
     info = `<input type="hidden" name="clienteId" value="${v.clienteId}"><div class="info">Pedido para <b>${esc(cl.nombre)}</b>.${otros ? ` Tendrá <b>su propia cuenta</b>, aparte de ${otros === 1 ? 'su otro pedido' : `sus otros ${otros} pedidos`}.` : ''}</div>`;
   } else if (cr) info = `<input type="hidden" name="clienteId" value="${v.clienteId}">`;
-  P.push(paso('articulo', '¿Qué pidió?', 'El artículo y de qué tipo es.', `${info}<div class="card">
+  P.push(paso('articulo', '¿Qué pidió?', 'El artículo y de qué tipo es.', `${info}${v.clienteId ? '' : '<div id="paraQuien"></div>'}<div class="card">
     ${fld('Artículo', `<input name="articulo" autocomplete="off" value="${esc(v.articulo)}" placeholder="Ej. Perfume floral 100 ml">`)}
     <div class="field"><span>Tipo</span><div class="chips">${CATS.map(c => `<label class="chip"><input type="radio" name="categoria" value="${c}" ${v.categoria === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div></div>`));
   P.push(paso('moneda', '¿En pesos o en dólares?', 'La moneda en la que se va a llevar la cuenta.', `<div class="big-choice">
@@ -1374,6 +1410,7 @@ function wizIr(i) {
   $('#wizAtras').style.visibility = WIZ.i ? '' : 'hidden';
   $('#wizSig').innerHTML = ult ? `${IC.check}Guardar pedido` : 'Siguiente';
   if (p === 'notas') resumenFinal();
+  navCli();
   const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
   const inp = document.querySelector(`#frm .paso.on input:not([type=radio]):not([type=hidden]):not([type=date])`);
   if (inp && !('ontouchstart' in window)) setTimeout(() => inp.focus(), 60);
@@ -1414,7 +1451,7 @@ function resumenFinal() {
   const f = $('#frm'), el = $('#resumenFinal'); if (!el) return;
   const mon = f.moneda.value || 'MXN', precio = num(f.precio.value), eng = f.hayEng.value === 'si' ? num(f.enganche.value) : 0;
   let quien = '';
-  if (f.modoCliente && f.modoCliente.value === 'existente') quien = esc(f.clienteId.selectedOptions[0]?.textContent || '');
+  if (f.modoCliente && f.modoCliente.value === 'existente') quien = esc((getCliente(f.clienteId.value) || {}).nombre || '');
   else if (f.nombre) quien = `${esc(f.nombre.value.trim())} · ${esc(f.telefono.value.trim())}`;
   else { const cl = getCliente(f.clienteId.value); quien = esc(cl ? cl.nombre : ''); }
   el.innerHTML = `<div class="kicker">Resumen del pedido</div>
@@ -1424,9 +1461,12 @@ function resumenFinal() {
     <div class="rc-r"><span>Enganche</span><b>${eng > 0 ? fm(eng, mon) : 'Sin enganche'}</b></div>
     <div class="rc-r"><span>A crédito</span><b>${fm(Math.max(0, precio - eng), mon)}</b></div>
     <div class="final-plan">${$('#resumenCred').innerHTML}</div>`;
-}function credCalc(src) {
+}function navCli() { const f = $('#frm'), n = $('#wizSig'); if (f && n && WIZ) n.parentNode.hidden = WIZ.pasos[WIZ.i] === 'cliente' && !!f.modoCliente && f.modoCliente.value === 'existente'; }
+function credCalc(src) {
   const f = $('#frm'); if (!f || f.dataset.tipo !== 'credito') return;
-  if (f.modoCliente) { const nuevo = f.modoCliente.value !== 'existente'; $('#cliNuevo').style.display = nuevo ? '' : 'none'; $('#cliExist').style.display = nuevo ? 'none' : ''; }
+  navCli();
+  if (f.modoCliente) { const nuevo = f.modoCliente.value !== 'existente'; $('#cliNuevo').style.display = nuevo ? '' : 'none'; $('#cliExist').style.display = nuevo ? 'none' : ''; if (nuevo && f.clienteId.value) { f.clienteId.value = ''; $('#listaCli').innerHTML = listaElegir($('#buscarCli').value); }
+    const cl = getCliente(f.clienteId.value), pq = $('#paraQuien'); if (pq) pq.innerHTML = cl ? `<div class="info">Pedido para <b>${esc(cl.nombre)}</b>.</div>` : ''; }
   const mon = f.moneda.value || 'MXN', frec = f.frecuencia.value || 'semanal', hoy = hoyISO();
   if (f.hayEng) { const si = f.hayEng.value === 'si'; $('#engFld').style.display = si ? '' : 'none'; if (f.hayEng.value === 'no') f.enganche.value = ''; }
   document.querySelectorAll('.monSym').forEach(e => e.textContent = mon === 'USD' ? '(dólares)' : '(pesos)');
@@ -1664,7 +1704,7 @@ function listaPago(q) {
   const L = activos().filter(x => !q || norm(x.cl.nombre + ' ' + x.c.articulo).includes(q)).sort((a, b) => a.cl.nombre.localeCompare(b.cl.nombre, 'es'));
   if (!L.length) return '<div class="empty">No hay pedidos pendientes que coincidan.</div>';
   return `<div class="card">${L.map(({c, k, cl}) => `<div class="row" data-act="recibo" data-id="${c.id}">
-    <div class="avatar">${esc(iniciales(cl.nombre))}</div>
+    <div class="avatar">${esc(iniciales(cl.nombre.replace(/\(.*?\)/g, '').trim() || cl.nombre))}</div>
     <div class="row-main"><div class="row-title">${esc(cl.nombre)}</div><div class="row-sub">${esc(c.articulo)}${k.libre ? '' : ` · pago ${k.proxima ? k.proxima.num : k.n} de ${k.n}`}</div></div>
     <div class="amt">${fmC(k.saldo, c.moneda)}<small>${badge(k.estado, k.diasAtraso)}</small></div></div>`).join('')}</div>`;
 }
@@ -2056,7 +2096,7 @@ const ACT = {
   calMes: d => { const [y, m] = calMes.split('-').map(Number); const nd = new Date(y, m - 1 + +d.d, 1); calMes = iso(nd).slice(0, 7); calDia = calMes === hoyISO().slice(0, 7) ? hoyISO() : calMes + '-01'; render(); },
   calHoy: () => { calMes = hoyISO().slice(0, 7); calDia = hoyISO(); render(); },
   nuevoPedido: d => d.cliente && abiertasDe(d.cliente).length ? elegirCuenta(d.cliente) : formPedido(null, d.cliente),
-  cuentaAparte: d => formPedido(null, d.id), formArticulo: d => formArticulo(d.id), guardarArticulo, quitarArticulo,
+  elegirCli, cliDesdeBusca, cuentaAparte: d => formPedido(null, d.id), formArticulo: d => formArticulo(d.id), guardarArticulo, quitarArticulo,
   formCobro: d => formCobro(d.id), guardarCobro, quitarCobro: () => { const cl = getCliente($('#frm').dataset.id); delete cl.cobro; guardar(); cerrarSheet(); render(); toast('Sin día de cobro'); }, cobrarCliente: d => cobrarCliente(d.id), verSinDia: () => { historial = [{v: 'hoy'}]; ruta = {v: 'clientes', filtro: 'sindia'}; render(); mover('va'); window.scrollTo(0, 0); },
   abrirMenu, cerrarMenu, bloquear, entrarPin, entrarFace, activarFace, olvidePin, cambiarOlvidado, formPin, guardarPin, noFace: () => { localStorage.setItem('isabella-face-no', '1'); cerrarSheet(); }, quitarFace: () => { localStorage.removeItem('isabella-face'); localStorage.setItem('isabella-face-no', '1'); toast('Face ID quitado'); },
   recSig, recAtras: () => { const P = recPasos(); recIr(P[Math.max(0, P.indexOf(REC.p) - 1)]); }, setTc: d => { $('#frm').tc.value = d.v; reciboCalc(); },
@@ -2121,6 +2161,7 @@ document.addEventListener('click', e => {
 const onCampo = e => {
   const t = e.target;
   if (t.id === 'buscar') { busqueda = t.value; $('#lista').innerHTML = listaClientes(); }
+  else if (t.id === 'buscarCli') $('#listaCli').innerHTML = listaElegir(t.value);
   else if (t.id === 'buscarPago') $('#listaPago').innerHTML = listaPago(t.value);
   else if (t.form && t.form.dataset.tipo === 'credito') credCalc(t.name);
   else if (t.form && t.form.dataset.tipo === 'recibo') reciboCalc();
@@ -2132,6 +2173,7 @@ document.addEventListener('input', onCampo);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.form && e.target.form.id === 'frmClave') { e.preventDefault(); cargarNube(); return; }
   if (e.key === 'Enter' && e.target.id === 'pin') { e.preventDefault(); return entrarPin(); }
   if (e.key === 'Enter' && e.target.form && e.target.form.dataset.tipo === 'recibo') { e.preventDefault(); return recSig(); }
+  if (e.key === 'Enter' && e.target.id === 'buscarCli') { e.preventDefault(); const L = buscarClientes(e.target.value); if (L.length === 1) elegirCli({id: L[0].cl.id}); else e.target.blur(); return; }
   if (e.key === 'Enter' && WIZ && e.target.form && e.target.form.classList.contains('wiz') && e.target.tagName === 'INPUT') { e.preventDefault(); wizSig(); } });
 document.addEventListener('change', async e => {
   const t = e.target;
