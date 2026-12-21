@@ -1,6 +1,6 @@
 {
-  "name": "Isabella Boutique · Cobranza",
-  "short_name": "Isabella Boutique",
+  "name": "Isabella CRM",
+  "short_name": "Isabella CRM",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,7 +9,16 @@
   "theme_color": "#fbf6f7",
   "lang": "es-MX",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    {
+      "src": "isabella-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "isabella-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }

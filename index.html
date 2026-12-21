@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Isabella Boutique">
+<meta name="apple-mobile-web-app-title" content="Isabella CRM">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#fbf6f7">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-192.png">
-<title>Isabella Boutique · Cobranza</title>
+<link rel="apple-touch-icon" sizes="180x180" href="isabella-180.png">
+<link rel="icon" type="image/png" href="isabella-192.png">
+<title>Isabella CRM</title>
 <style>
 :root{--bg:#fbf6f7;--ink:#2a1f24;--muted:#8f7f86;--line:rgba(120,60,80,.10);--card:rgba(255,255,255,.80);--card-b:rgba(255,255,255,.95);--field:#f5ecef;--acc:#d64f74;--acc-ink:#fff;--acc-soft:rgba(214,79,116,.11);--ok:#2f9a6a;--ok-soft:rgba(47,154,106,.12);--bad:#d9463b;--bad-soft:rgba(217,70,59,.11);--warn:#c27a12;--warn-soft:rgba(194,122,18,.13);--shadow:0 12px 30px -20px rgba(150,50,80,.55);--blob1:#ffd2dd;--blob2:#ffe7dc;--blob3:#fbe0ea;--tab:rgba(255,255,255,.74);--hero:radial-gradient(90% 120% at 100% 0%,rgba(255,255,255,.85) 0%,rgba(255,255,255,0) 50%),linear-gradient(140deg,#ff8aa5 0%,#ffb3c4 48%,#ffe3ea 100%);--hero-ink:#3a1422;--serif:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:light}
 [data-theme=dark]{--bg:#110b0e;--ink:#f7edf1;--muted:#a9969e;--line:rgba(255,255,255,.07);--card:rgba(36,25,31,.78);--card-b:rgba(255,255,255,.06);--field:rgba(255,255,255,.07);--acc:#ff7c9d;--acc-ink:#2b0f1a;--acc-soft:rgba(255,124,157,.15);--ok:#4cc58d;--ok-soft:rgba(76,197,141,.14);--bad:#ff6b5e;--bad-soft:rgba(255,107,94,.15);--warn:#f0a53a;--warn-soft:rgba(240,165,58,.15);--shadow:0 14px 30px -20px rgba(0,0,0,.9);--blob1:rgba(214,79,116,.30);--blob2:rgba(140,45,80,.25);--blob3:rgba(255,140,90,.10);--tab:rgba(28,19,24,.78);--hero:radial-gradient(90% 120% at 100% 0%,rgba(255,130,165,.45) 0%,rgba(255,130,165,0) 55%),linear-gradient(140deg,#5c1d37 0%,#341522 60%,#211017 100%);--hero-ink:#fff;color-scheme:dark}
@@ -60,6 +60,7 @@ svg{width:22px;height:22px;flex:none}
 .sec{display:flex;justify-content:space-between;align-items:baseline;margin:26px 22px 9px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
 .sec span{text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
 .card{background:var(--card);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--card-b);border-radius:22px;margin:0 16px 12px;overflow:hidden;box-shadow:var(--shadow)}
+.top-brand{display:flex;align-items:center;gap:12px;min-width:0}.top-brand h1{font-size:26px;white-space:nowrap}.top-brand .kicker{white-space:nowrap;font-size:11px}.top-logo{width:48px;height:48px;border-radius:50%;flex:none;box-shadow:0 6px 18px -8px rgba(120,60,40,.45);border:2px solid #fff}[data-theme=dark] .top-logo{border-color:rgba(255,255,255,.12)}
 .welcome-logo{width:150px;height:150px;border-radius:50%;display:block;margin:0 auto 10px;box-shadow:var(--shadow)}
 #wizCount{justify-self:end;text-align:right;margin-left:10px;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--acc);box-shadow:none;height:44px}
@@ -644,7 +645,7 @@ const temaBtn = () => `<button class="round" data-act="tema" aria-label="Cambiar
 // ---------- vista: Inicio ----------
 function vHoy() {
   const hoy = hoyISO();
-  let h = `<header class="top"><div><div class="kicker">${fLarga(hoy)}</div><h1>Hola, <em>${esc(primerNombre(DB.ajustes.negocio))}</em></h1></div>
+  let h = `<header class="top"><div class="top-brand"><img class="top-logo" src="${LOGO}" alt="Isabella Boutique"><div><div class="kicker">${fLarga(hoy)}</div><h1>Hola, <em>${esc(primerNombre(DB.ajustes.negocio))}</em></h1></div></div>
     <div class="top-r">${temaBtn()}${DB.creditos.length ? `<button class="pill" data-act="pagoRapido">${IC.receipt}Cobrar</button>` : ''}</div></header>`;
   if (!DB.clientes.length) return h + bienvenida();
   const act = activos();
