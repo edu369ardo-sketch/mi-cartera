@@ -15,8 +15,8 @@
 <link rel="icon" type="image/png" href="isabella-192.png">
 <title>Isabella CRM</title>
 <style>
-:root{--bg:#ffffff;--ink:#33211f;--muted:#7a6763;--line:#ecdfdb;--card:#ffffff;--card-b:#ffffff;--field:#f5ebe8;--soft:#fcf4f2;--acc:#8a2f4b;--acc-ink:#fff;--acc-soft:#f7e9ec;--gold:#b39a62;--ok:#27704f;--ok-soft:#e6f1eb;--bad:#b3352a;--bad-soft:#fae9e6;--warn:#8f5a0c;--warn-soft:#faf0dc;--shadow:none;--tab:#ffffff;--hero:#f9e2dc;--hero-ink:#33211f;--serif:inherit;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:light}
-[data-theme=dark]{--bg:#1c1314;--ink:#f8ebe7;--muted:#b9a29d;--line:#3a292a;--card:#241a1b;--card-b:#4a3638;--field:#322425;--soft:#251a1b;--acc:#f0a6b6;--acc-ink:#3a101d;--acc-soft:#3b2229;--gold:#b39a62;--ok:#74c79d;--ok-soft:#1d3329;--bad:#ff9184;--bad-soft:#43211e;--warn:#edbb68;--warn-soft:#3b2c15;--tab:#1c1314;--hero:#3a2526;--hero-ink:#fbeae5;color-scheme:dark}
+:root{--bg:#ffffff;--ink:#33211f;--muted:#70625d;--line:#e8e2df;--card:#ffffff;--card-b:#ffffff;--field:#f4f1f0;--soft:#faf8f7;--acc:#5b3f36;--acc-ink:#fff;--acc-soft:#efecea;--gold:#b39a62;--ok:#27704f;--ok-soft:#e6f1eb;--bad:#b3352a;--bad-soft:#fae9e6;--warn:#8f5a0c;--warn-soft:#faf0dc;--shadow:none;--tab:#ffffff;--hero:#f9e2dc;--hero-ink:#33211f;--serif:inherit;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:light}
+[data-theme=dark]{--bg:#191615;--ink:#f5eeea;--muted:#b3a7a1;--line:#352f2c;--card:#211d1b;--card-b:#463e3a;--field:#2d2725;--soft:#221e1c;--acc:#e3bfae;--acc-ink:#2f1d16;--acc-soft:#392f2b;--gold:#b39a62;--ok:#74c79d;--ok-soft:#1d3329;--bad:#ff9184;--bad-soft:#43211e;--warn:#edbb68;--warn-soft:#3b2c15;--tab:#191615;--hero:#3a302c;--hero-ink:#f8efeb;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg)}
 body{margin:0 auto;max-width:560px;min-height:100vh;color:var(--ink);font:16px/1.38 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding:var(--st) 0 calc(104px + var(--sb));transition:color .3s}
@@ -229,7 +229,7 @@ svg{width:22px;height:22px;flex:none}
 /* hojas */
 #sheet-root{position:fixed;inset:0;z-index:50;display:none}
 #sheet-root.open{display:block}
-.sheet-bg{position:absolute;inset:0;background:rgba(25,8,16,.42);animation:fade .2s ease}
+.sheet-bg{position:absolute;inset:0;background:rgba(26,21,18,.45);animation:fade .2s ease}
 .sheet{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;max-height:calc(100% - 40px - var(--st));overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:26px 26px 0 0;padding-bottom:calc(26px + var(--sb));animation:up .3s cubic-bezier(.2,.8,.2,1)}
 .sheet::before{content:"";position:sticky;top:0;display:block;height:0}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
@@ -419,6 +419,10 @@ body.locked #view,body.locked #tabs,body.locked #sheet-root,body.locked #menu-ro
 .cli-op{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:9px 20px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink);transition:background .12s}.cli-op:active,.cli-op[aria-pressed=true]{background:var(--acc-soft)}
 .cli-op[aria-pressed=true] .avatar{background:var(--acc);color:var(--acc-ink)}.cli-op b,.cli-op small{display:block}.cli-op .row-main b{font-size:16.5px;font-weight:650;overflow-wrap:anywhere}.cli-op small{color:var(--muted);font-size:13.5px}
 .cli-debe{text-align:right;flex:none;font-size:15px;font-variant-numeric:tabular-nums}
+
+/* ---- elegir color ---- */
+.colores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 16px 18px}.colores button{padding:0 0 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);overflow:hidden;transition:transform .12s,border-color .15s}
+.colores button:active{transform:scale(.97)}.colores button[aria-pressed=true]{border-color:var(--acc)}.colores .mu{display:grid;place-items:center;height:84px;margin-bottom:9px}.colores .mu i{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff}.colores b{font-size:14px;font-weight:600}
 </style>
 </head>
 <body class="locked">
@@ -517,6 +521,7 @@ const IC = {
   fwd: sv('<path d="M9 5l7 7-7 7"/>', 2.6),
   chev: sv('<path d="M9 6l6 6-6 6"/>', 2.2),
   plus: sv('<path d="M12 5v14M5 12h14"/>', 2.6),
+  color: sv('<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.300 6-10.500 6-10.500z"/>'),
   menu: sv('<path d="M5 7h14M5 12h14M5 17h9"/>', 3),
   home: sv('<path d="M4 11l8-6.5 8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>'),
   cal: sv('<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="12" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/>'),
@@ -575,6 +580,17 @@ const Store = {
   }
 };
 
+// colores de la app: fuerte y franja en modo claro; fuerte y su texto en modo oscuro
+const COLORES = {
+  cafe: {t: 'Café', a: '#5b3f36', h: '#f9e2dc', d: '#e3bfae', di: '#2f1d16'},
+  negro: {t: 'Negro y dorado', a: '#2a2522', h: '#f3ead6', d: '#d9c08a', di: '#2a2110'},
+  rosa: {t: 'Rosa', a: '#bd3f74', h: '#fdebf1', d: '#f4a8c5', di: '#3d0f24'},
+  olivo: {t: 'Verde olivo', a: '#59663a', h: '#ebeedd', d: '#c5d19d', di: '#242b11'},
+  petroleo: {t: 'Azul petróleo', a: '#2b5d69', h: '#ddebee', d: '#99cbd6', di: '#0d2a31'},
+  lavanda: {t: 'Lavanda', a: '#685291', h: '#eae4f4', d: '#cab8ec', di: '#261a3d'}
+};
+const colorApp = () => COLORES[DB.ajustes.color] || COLORES.cafe;
+const mezcla = (a, b, p) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * p + parseInt(b.substr(i, 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
 const DEF_AJUSTES = {
   negocio: 'Erika Estrada', giro: 'Isabella Boutique · Tecate, B.C.', telefono: '', lada: '52', tc: '', tema: 'auto',
   mensaje: 'Hola {nombre}, te recuerdo tu pago de {monto} por {articulo}. Tu saldo pendiente es de {saldo}. ¡Muchas gracias! — {negocio}',
@@ -610,7 +626,11 @@ const esOscuro = () => DB.ajustes.tema === 'oscuro' || (DB.ajustes.tema !== 'cla
 function aplicarTema() {
   const dark = esOscuro();
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]').content = dark ? '#3a2526' : '#f9e2dc';
+  const c = colorApp(), base = dark ? '#191615' : '#ffffff', a = dark ? c.d : c.a, hero = dark ? mezcla(c.d, base, .16) : c.h;
+  const V = {acc: a, 'acc-ink': dark ? c.di : '#ffffff', 'acc-soft': mezcla(a, base, dark ? .16 : .1), hero, line: mezcla(a, base, .14), field: mezcla(a, base, dark ? .1 : .07), soft: mezcla(a, base, dark ? .05 : .035)};
+  for (const k in V) document.documentElement.style.setProperty('--' + k, V[k]);
+  ROSE = c.a; SOFT = mezcla(c.a, '#ffffff', .05); LINE = mezcla(c.a, '#ffffff', .15); PISTA = mezcla(c.a, '#ffffff', .18);
+  document.querySelector('meta[name=theme-color]').content = hero;
 }
 mqDark.addEventListener && mqDark.addEventListener('change', () => { aplicarTema(); render(); });
 
@@ -949,11 +969,20 @@ async function guardarPin() {
   await nuevoPin(n); cerrarSheet(); toast('Contraseña cambiada');
 }
 
+// ---------- color de la app ----------
+const opColores = () => Object.entries(COLORES).map(([k, c]) => { const on = c === colorApp(); return `<button data-act="ponerColor" data-v="${k}" aria-pressed="${on}"><span class="mu" style="background:${c.h}"><i style="background:${c.a}">${on ? IC.check : ''}</i></span><b>${c.t}</b></button>`; }).join('');
+function formColor() {
+  abrirSheet(`<div class="sheet-head"><span></span><b>Color de la app</b><span></span></div><div class="sheet-title"><p>Tócalo y cambia al momento. Los recibos y estados de cuenta usan el mismo color.</p></div><div class="colores" id="opColores">${opColores()}</div>
+    <div class="pad" style="padding-bottom:20px"><button class="btn" data-act="cerrarSheet">Listo</button></div>`);
+}
+function ponerColor(d) { if (!COLORES[d.v]) return; DB.ajustes.color = d.v; guardar(); aplicarTema(); render(); $('#opColores').innerHTML = opColores(); }
+
 // ---------- menú lateral ----------
 function abrirMenu() {
   const it = (act, ic, t, s = '') => `<button data-act="${act}">${ic}<span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span></button>`, a = DB.ajustes, face = localStorage.getItem('isabella-face');
   $('#menu-root').innerHTML = `<div class="sheet-bg" data-act="cerrarMenu"></div><aside class="menu" role="dialog" aria-modal="true" aria-label="Menú"><div class="menu-top"><img src="${LOGO}" alt=""><div><b>${esc(a.negocio)}</b><small>${esc(a.giro)}</small></div></div>
     <nav>${it('ajustes', IC.gear, 'Configuración', 'Tus datos, dólar y mensajes')}${it('tema', esOscuro() ? IC.sun : IC.moon, esOscuro() ? 'Modo claro' : 'Modo oscuro')}
+    ${it('formColor', IC.color, 'Color de la app', colorApp().t)}
     ${it('formPin', IC.edit, 'Cambiar contraseña')}${it(face ? 'quitarFace' : 'activarFace', IC.check, face ? 'Quitar Face ID' : 'Activar Face ID')}
     ${it('exportar', IC.save, 'Guardar respaldo', a.ultimoRespaldo ? 'Último: ' + fFecha(a.ultimoRespaldo) : 'Todavía no tienes ninguno')}${it('importar', IC.upload, 'Restaurar respaldo')}${it('bloquear', IC.fwd, 'Bloquear la app')}</nav>
     <p>Los pagos y pedidos nuevos se guardan solo en este teléfono.</p></aside>`;
@@ -1855,7 +1884,8 @@ const LOGO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAQDAwQDAwQ
 let _logoBin = null; const LOGO_BIN = () => _logoBin || (_logoBin = atob(LOGO.split(",")[1]));
 const LOGO_IMG = new Image(); LOGO_IMG.src = LOGO;
 const BLUSH = '#f9e2dc', GOLD = '#b39a62', BROWN = '#7d6a5a';
-const ROSE = '#8a2f4b', INK = '#33211f', MUT = '#7a6763', SOFT = '#fcf4f2', LINE = '#ecdfdb', OK = '#27704f', BAD = '#b3352a', WARN = '#8f5a0c';
+let ROSE = '#5b3f36', SOFT = '#f7f5f5', LINE = '#e6e2e1', PISTA = '#e1dcdb'; // los pone aplicarTema
+const INK = '#33211f', MUT = '#70625d', OK = '#27704f', BAD = '#b3352a', WARN = '#8f5a0c';
 function pdfHeader(p, doc, lineas) {
   const a = DB.ajustes;
   p.rect(0, 0, p.W, 114, BLUSH);
@@ -1927,7 +1957,7 @@ function pdfProgreso(p, titulo, sub, pct, queda, estado, M) {
   p.rrect(40, p.y, 515, 76, 12, SOFT);
   p.text(58, p.y + 28, titulo, {size: 17, bold: true});
   if (sub) p.text(58, p.y + 45, sub, {size: 9.5, color: MUT, max: 330});
-  p.rrect(58, p.y + 55, 300, 7, 3.5, '#f0dcd6');
+  p.rrect(58, p.y + 55, 300, 7, 3.5, PISTA);
   if (pct > 0) p.rrect(58, p.y + 55, Math.max(7, 300 * Math.min(1, pct)), 7, 3.5, ROSE);
   p.text(537, p.y + 24, 'Falta por pagar', {size: 8, bold: true, color: MUT, align: 'right'});
   p.text(537, p.y + 47, queda, {size: 20, bold: true, color: ROSE, align: 'right'});
@@ -2098,7 +2128,7 @@ const ACT = {
   nuevoPedido: d => d.cliente && abiertasDe(d.cliente).length ? elegirCuenta(d.cliente) : formPedido(null, d.cliente),
   elegirCli, cliDesdeBusca, cuentaAparte: d => formPedido(null, d.id), formArticulo: d => formArticulo(d.id), guardarArticulo, quitarArticulo,
   formCobro: d => formCobro(d.id), guardarCobro, quitarCobro: () => { const cl = getCliente($('#frm').dataset.id); delete cl.cobro; guardar(); cerrarSheet(); render(); toast('Sin día de cobro'); }, cobrarCliente: d => cobrarCliente(d.id), verSinDia: () => { historial = [{v: 'hoy'}]; ruta = {v: 'clientes', filtro: 'sindia'}; render(); mover('va'); window.scrollTo(0, 0); },
-  abrirMenu, cerrarMenu, bloquear, entrarPin, entrarFace, activarFace, olvidePin, cambiarOlvidado, formPin, guardarPin, noFace: () => { localStorage.setItem('isabella-face-no', '1'); cerrarSheet(); }, quitarFace: () => { localStorage.removeItem('isabella-face'); localStorage.setItem('isabella-face-no', '1'); toast('Face ID quitado'); },
+  formColor, ponerColor, abrirMenu, cerrarMenu, bloquear, entrarPin, entrarFace, activarFace, olvidePin, cambiarOlvidado, formPin, guardarPin, noFace: () => { localStorage.setItem('isabella-face-no', '1'); cerrarSheet(); }, quitarFace: () => { localStorage.removeItem('isabella-face'); localStorage.setItem('isabella-face-no', '1'); toast('Face ID quitado'); },
   recSig, recAtras: () => { const P = recPasos(); recIr(P[Math.max(0, P.indexOf(REC.p) - 1)]); }, setTc: d => { $('#frm').tc.value = d.v; reciboCalc(); },
   editarPedido: d => formPedido(getCredito(d.id)),
   guardarPedido, wizSig, wizAtras: () => wizIr(WIZ.i - 1),
