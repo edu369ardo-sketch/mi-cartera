@@ -885,7 +885,8 @@ function cobrarCliente(id) {
 }
 
 // ---------- entrada con contraseña y Face ID ----------
-// Protege la app en este teléfono. Los clientes publicados llevan aparte su propia clave larga.
+// La contraseña de 4 dígitos abre la app y también la llave con la que van cifrados los clientes publicados.
+const LLAVE = {"it":600000,"sal":"eDkwIHsZhjT8madMfpD9LA==","iv":"wLy4YIQZTBPK7VmiEwcJFA==","mac":"KMRW6VPJjwJT5TdlcS0wwqbFBipNfUyOFVmk48yzObU=","ct":"CvDh/UT7oBvKlyD9DcC6qYLKiuhb6ze3+tquf047Nw4="};
 const PIN_BASE = {s: 'aXNhYmVsbGEtY3JtLTIwMg==', h: 'kC1tekT/n4YuMSjvYXOXx7M9c/qFbsOOryOA6dI+bJM='};
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function hashPin(pin, sal) {
@@ -903,7 +904,7 @@ function bloquear() {
     <label for="pin">Contraseña</label><input id="pin" name="password" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="4 dígitos">
     <div class="pin-err" id="pinErr" role="alert"></div><button type="button" class="btn" data-act="entrarPin">Entrar</button>
     ${face ? '<button type="button" class="btn soft" data-act="entrarFace">Entrar con Face ID</button>' : ''}
-    <button type="button" class="btn ghost" data-act="olvidePin">Olvidé mi contraseña</button></form>`;
+    ${DB.ajustes.pin ? '<button type="button" class="btn ghost" data-act="olvidePin">Olvidé mi contraseña</button>' : ''}</form>`;
 }
 let revisandoPin = false;
 async function entrarPin() {
@@ -912,14 +913,14 @@ async function entrarPin() {
   if (Date.now() < esp) { i.value = ''; return err(`Espera ${Math.ceil((esp - Date.now()) / 1000)} segundos para intentar otra vez`); }
   if (!/^\d{4}$/.test(v)) return err('Escribe los 4 dígitos');
   revisandoPin = true; let ok = false; try { ok = await pinOk(v); } catch (e) { err('No se pudo revisar la contraseña'); } revisandoPin = false;
-  if (ok) { localStorage.removeItem('isabella-fallas'); return desbloquear(true); }
+  if (ok) { localStorage.removeItem('isabella-fallas'); return desbloquear(true, v); }
   const n = (+localStorage.getItem('isabella-fallas') || 0) + 1; localStorage.setItem('isabella-fallas', n);
   if (n % 5 === 0) localStorage.setItem('isabella-espera', Date.now() + 30000);
   i.value = ''; err('Contraseña incorrecta'); i.classList.remove('mal'); void i.offsetWidth; i.classList.add('mal');
 }
-async function desbloquear(conPin) {
+async function desbloquear(conPin, pin) {
   bloqueada = false; document.body.classList.remove('locked'); $('#lock').innerHTML = '';
-  if (!hayCuaderno() && claveEnlace()) { const f = $('#frmClave'); if (f) { f.clave.value = claveEnlace(); await cargarNube(); } }
+  if (!hayCuaderno() && !DB.ajustes.nube && (pin || claveEnlace())) await cargarClientes(pin, claveEnlace(), true);
   if (conPin && !localStorage.getItem('isabella-face') && !localStorage.getItem('isabella-face-no') && await hayFace()) ofrecerFace();
 }
 const hayFace = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; } };
@@ -1030,7 +1031,7 @@ function vHoy() {
   const cobrado = sumaMon(pagaron, a => a.monto, a => a.moneda);
   let h = cab(`<div class="hero"><div class="hero-grid"><div><small>Te deben</small><b>${fmTot(sumaMon(act, x => x.k.saldo, x => x.c.moneda))}</b></div><div><small>Cobrado hoy</small><b>${fmTot(cobrado)}</b></div></div>
     <div class="hero-foot">${nHoy ? `Hoy te toca cobrar a ${nHoy}` : 'Hoy no te toca cobrar'}${nAtr ? ` y hay ${plural(nAtr, 'atrasado')}` : ''}</div></div>`);
-  if (!hayCuaderno()) h += `<div class="welcome"><h2>Carga los clientes del cuaderno</h2><p>Se agregan a los que ya tienes. Escribe la clave larga.</p>${formClave()}</div>`;
+  if (!hayCuaderno()) h += `<div class="welcome"><h2>Carga los clientes del cuaderno</h2><p>Se agregan a los que ya tienes. Escribe tu contraseña de 4 dígitos.</p>${formClave()}</div>`;
   h += avisoRespaldo();
   const sec = (t, A, tipo, B) => { if (A.length + B.length) h += `<div class="sec">${t}<span>${A.length + B.length}</span></div><div class="card">${A.map(x => cobroRow(x, tipo)).join('')}${B.map(cobroClRow).join('')}</div>`; };
   sec('Les toca pagar hoy', deHoy, 'hoy', cHoy); sec('Atrasados', atr, 'atr', cAtr);
@@ -1061,12 +1062,12 @@ function reciboRow(a) {
     <div class="amt t-ok">+${fmC(a.monto, a.moneda)}</div></div>`;
 }
 const hayCuaderno = () => DB.clientes.some(c => String(c.id).startsWith('cuad-'));
-const formClave = () => `<form id="frmClave" class="form" onsubmit="return false"><div class="card">${fld('Clave', '<input name="clave" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" class="big-input">')}</div>
+const formClave = () => `<form id="frmClave" class="form" onsubmit="return false"><div class="card">${fld('Contraseña', '<input name="clave" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 dígitos" class="big-input">')}</div>
     <button type="button" class="btn" data-act="cargarNube" id="btnNube">${IC.check}Ver mis clientes</button></form>`;
 function bienvenida() {
   return `<div class="welcome"><img class="welcome-logo" src="${LOGO}" alt="Isabella Boutique">
     <h2>Tus clientes ya están listos</h2>
-    <p>Escribe tu clave para cargarlos. Solo se pide una vez en cada teléfono.</p>
+    <p>Escribe tu contraseña de 4 dígitos para cargarlos.</p>
     ${formClave()}</div>`;
 }
 function avisoRespaldo() {
@@ -2073,18 +2074,26 @@ async function abrirCifrado(j, clave) {
   return JSON.parse(new TextDecoder().decode(await S.decrypt({name: 'AES-CBC', iv}, ak, ct)));
 }
 let cargandoNube = false;
-async function cargarNube() {
-  const f = $('#frmClave'); if (!f || cargandoNube) return;
-  const clave = f.clave.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (clave.length !== 12) return toast('La clave tiene 12 letras y números');
-  cargandoNube = true; const b = $('#btnNube'); b.textContent = 'Cargando…';
+// pin: abre la llave guardada en la app. larga: viene en el enlace privado.
+async function cargarClientes(pin, larga, solo) {
+  if (cargandoNube) return; cargandoNube = true;
+  const b = $('#btnNube'); if (b) { b.disabled = true; b.textContent = 'Cargando tus clientes...'; }
   let msg = '';
   try {
-    let j; try { const r = await fetch('clientes.json', {cache: 'no-store'}); if (!r.ok) throw 0; j = await r.json(); } catch (e) { msg = 'No se pudo descargar. Revisa tu internet.'; }
-    if (j) { const d = await abrirCifrado(j, clave); if (d) await agregarCuaderno(d.agregar); else msg = 'Esa clave no es correcta'; }
+    let clave = '', j = null;
+    if (pin) { const l = await abrirCifrado(LLAVE, pin); if (l) clave = l.k; }
+    if (!clave && larga) clave = larga.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clave) msg = solo ? 'Escribe la contraseña con la que empezó la app para cargar los clientes' : 'Esa contraseña no es correcta';
+    else { try { const r = await fetch('clientes.json', {cache: 'no-store'}); if (!r.ok) throw 0; j = await r.json(); } catch (e) { msg = 'No se pudieron descargar los clientes. Revisa tu internet.'; } }
+    if (j) { const d = await abrirCifrado(j, clave); if (d) { DB.ajustes.nube = 1; await agregarCuaderno(d.agregar); } else msg = 'No se pudieron abrir los clientes'; }
   } catch (e) { msg = 'No se pudo cargar: ' + e.message; }
   cargandoNube = false;
-  if (msg) { b.innerHTML = `${IC.check}Ver mis clientes`; toast(msg); }
+  if (msg) { const x = $('#btnNube'); if (x) { x.disabled = false; x.innerHTML = `${IC.check}Ver mis clientes`; } toast(msg); }
+}
+function cargarNube() {
+  const f = $('#frmClave'); if (!f) return;
+  if (!/^\d{4}$/.test(f.clave.value)) return toast('Escribe los 4 dígitos');
+  return cargarClientes(f.clave.value, '');
 }
 async function importar(file) {
   try {
